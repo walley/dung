@@ -1,0 +1,18 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/player_stats.gd" id="1_g2els"]
+[ext_resource type="PackedScene" path="res://models/Soldier.glb" id="2_qhqgy"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_dqkch"]
+radius = 0.4
+height = 1.7
+
+[node name="Player" type="CharacterBody3D" unique_id=1820476495]
+script = ExtResource("1_g2els")
+
+[node name="Model" type="Node3D" parent="." unique_id=1162926331 instance=ExtResource("2_qhqgy")]
+transform = Transform3D(0.9, 0, 0, 0, 0.9, 0, 0, 0, 0.9, 0, 0, 0)
+
+[node name="BodyShape" type="CollisionShape3D" parent="." unique_id=246152753]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, 0)
+shape = SubResource("CapsuleShape3D_dqkch")

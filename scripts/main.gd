@@ -1,0 +1,128 @@
+extends Node3D
+
+const PlayerScene := preload("res://scenes/player.tscn")
+const EnemyScene := preload("res://scenes/enemy.tscn")
+const PickupScene := preload("res://scenes/pickup.tscn")
+
+@onready var dungeon: StaticBody3D = $Dungeon
+@onready var camera: Camera3D = $Camera
+@onready var hud: CanvasLayer = $Hud
+
+var player: PlayerStats = null
+var enemies: Array = []
+var game_over := false
+var level_cleared := false
+
+func _ready() -> void:
+	_setup_input()
+	_build_level(Progress.level)
+	_update_hud()
+
+## Builds the dungeon, the player and the enemies for the given level.
+func _build_level(level: int) -> void:
+	dungeon.level = level
+	dungeon._generate()
+	dungeon._build()
+
+	player = PlayerScene.instantiate()
+	player.position = dungeon.get_player_spawn()
+	player.gold = Progress.carried_gold
+	player.potions = Progress.carried_potions
+	for id in Progress.carried_items:
+		var item := Item.by_id(id)
+		if item != null:
+			player.pick_up(item)
+	add_child(player)
+	player.died.connect(_on_player_died)
+
+	camera._player = player
+	camera.current = true
+
+	var enemy_count := Progress.enemy_count_for_level(level)
+	for spawn_pos in dungeon.get_enemy_spawns(enemy_count):
+		var enemy := EnemyScene.instantiate()
+		enemy.position = spawn_pos
+		# Later levels hit harder, but the growth is capped so the game
+		# does not become unfair too quickly.
+		enemy.damage = 8 + mini(level - 1, 6) * 2
+		enemy.health = 50 + mini(level - 1, 6) * 10
+		enemy.max_health = enemy.health
+		add_child(enemy)
+		enemies.append(enemy)
+
+	var loot_count := Progress.loot_count_for_level(level)
+	for spawn_pos in dungeon.get_loot_spawns(loot_count):
+		var pickup := PickupScene.instantiate()
+		pickup.position = spawn_pos
+		add_child(pickup)
+		pickup.collected.connect(_on_item_collected)
+
+	hud.set_level(level)
+
+func _process(_delta: float) -> void:
+	if game_over:
+		return
+	_update_hud()
+	if player != null and is_instance_valid(player) and player.health <= 0:
+		_end_game(false)
+	elif get_tree().get_nodes_in_group("enemy").is_empty() and not level_cleared:
+		_clear_level()
+
+func _update_hud() -> void:
+	if player != null and is_instance_valid(player):
+		hud.set_health(max(0, player.health), player.max_health)
+		hud.set_inventory(player.inventory_summary())
+	hud.set_enemies_remaining(get_tree().get_nodes_in_group("enemy").size())
+
+## Called when the player picks something up.
+func _on_item_collected(item: Item) -> void:
+	hud.show_toast("Picked up %s" % item.display_name)
+
+func _on_player_died() -> void:
+	_end_game(false)
+
+## Every enemy is dead: carry the loot forward and move to the next level.
+func _clear_level() -> void:
+	level_cleared = true
+	Progress.carried_gold = player.gold
+	Progress.carried_potions = player.potions
+	Progress.carried_items.clear()
+	for id in player.weapon_ids:
+		Progress.carried_items.append(id)
+	for id in player.armor_ids:
+		Progress.carried_items.append(id)
+	Progress.complete_level()
+	hud.show_message("LEVEL %d CLEARED!\nPress SPACE to descend" % (Progress.level - 1))
+
+func _end_game(victory: bool) -> void:
+	if game_over:
+		return
+	game_over = true
+	if victory:
+		hud.show_message("YOU DIED\nPress R to try again")
+	else:
+		hud.show_message("YOU DIED\nPress R to try again")
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("restart"):
+		Progress.start_new_game()
+		get_tree().reload_current_scene()
+	elif level_cleared and event.is_action_pressed("attack"):
+		get_tree().reload_current_scene()
+
+func _setup_input() -> void:
+	_add_key("move_up", [KEY_W, KEY_UP])
+	_add_key("move_down", [KEY_S, KEY_DOWN])
+	_add_key("move_left", [KEY_A, KEY_LEFT])
+	_add_key("move_right", [KEY_D, KEY_RIGHT])
+	_add_key("attack", [KEY_SPACE, KEY_J])
+	_add_key("restart", [KEY_R])
+	_add_key("use_potion", [KEY_Q, KEY_E])
+
+func _add_key(action: String, keys: Array) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
+	for key in keys:
+		var ev := InputEventKey.new()
+		ev.keycode = key
+		InputMap.action_add_event(action, ev)

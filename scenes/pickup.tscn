@@ -1,0 +1,20 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/pickup.gd" id="1_pg2rt"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_7cqbe"]
+size = Vector3(0.35, 0.35, 0.35)
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_gyxxy"]
+radius = 0.7
+
+[node name="Pickup" type="Area3D" unique_id=1452390630]
+script = ExtResource("1_pg2rt")
+
+[node name="Mesh" type="MeshInstance3D" parent="." unique_id=1892661007]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+mesh = SubResource("BoxMesh_7cqbe")
+
+[node name="Shape" type="CollisionShape3D" parent="." unique_id=1611578637]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+shape = SubResource("SphereShape3D_gyxxy")

@@ -1,0 +1,59 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/hud.gd" id="1_ahhtf"]
+
+[node name="Hud" type="CanvasLayer" unique_id=1376822946]
+script = ExtResource("1_ahhtf")
+
+[node name="Margin" type="MarginContainer" parent="." unique_id=1183141796]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 12
+
+[node name="VBox" type="VBoxContainer" parent="Margin" unique_id=1575373607]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="LevelLabel" type="Label" parent="Margin/VBox" unique_id=1361111142]
+layout_mode = 2
+text = "Level 1"
+
+[node name="HealthLabel" type="Label" parent="Margin/VBox" unique_id=699563893]
+layout_mode = 2
+text = "HP  100 / 100"
+
+[node name="HealthBar" type="ProgressBar" parent="Margin/VBox" unique_id=2018847007]
+custom_minimum_size = Vector2(240, 18)
+layout_mode = 2
+value = 100.0
+
+[node name="EnemiesLabel" type="Label" parent="Margin/VBox" unique_id=1923589867]
+layout_mode = 2
+text = "Enemies left: 0"
+
+[node name="InventoryLabel" type="Label" parent="Margin/VBox" unique_id=1680578947]
+layout_mode = 2
+
+[node name="Spacer" type="Control" parent="Margin/VBox" unique_id=584889654]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="ToastLabel" type="Label" parent="Margin/VBox" unique_id=1273590432]
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+horizontal_alignment = 1
+
+[node name="MessageLabel" type="Label" parent="Margin/VBox" unique_id=703827665]
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 48
+horizontal_alignment = 1
+vertical_alignment = 1

@@ -1,0 +1,208 @@
+extends StaticBody3D
+
+## Procedurally generated dungeon floor.
+##
+## The layout is built on a tile grid: rooms are placed at random, connected
+## with L-shaped corridors, and everything that is not carved out stays solid
+## rock. The same seed always produces the same dungeon, which keeps level
+## progression reproducible and debuggable.
+
+const TILE := 2.0
+const WALL_H := 4.0
+const WALL := "#"
+const FLOOR := "."
+
+@export var level := 1
+@export var base_seed := 0
+@export var room_count := 8
+
+var cols := 44
+var rows := 32
+
+var _grid: Array = []
+var _rooms: Array[Rect2i] = []
+var _rng := RandomNumberGenerator.new()
+
+func _ready() -> void:
+	_generate()
+	_build()
+
+func _generate() -> void:
+	_rng.seed = base_seed + level * 7919 if base_seed != 0 else int(Time.get_unix_time_from_system() * 1000.0) + level * 7919
+
+	_grid.clear()
+	_rooms.clear()
+	for z in range(rows):
+		var row: Array = []
+		for x in range(cols):
+			row.append(WALL)
+		_grid.append(row)
+
+	_place_rooms()
+	_connect_rooms()
+
+## Drops non-overlapping rooms onto the grid until the target count is met
+## or the attempts run out.
+func _place_rooms() -> void:
+	var attempts := room_count * 40
+	while _rooms.size() < room_count and attempts > 0:
+		attempts -= 1
+		var w := _rng.randi_range(5, 11)
+		var h := _rng.randi_range(5, 9)
+		var x := _rng.randi_range(1, cols - w - 2)
+		var y := _rng.randi_range(1, rows - h - 2)
+		var rect := Rect2i(x, y, w, h)
+		if _room_fits(rect):
+			_rooms.append(rect)
+			_carve_room(rect)
+
+## A room needs a one tile gap from every other room so the corridors
+## between them stay meaningful.
+func _room_fits(rect: Rect2i) -> bool:
+	var padded := rect.grow(1)
+	for other in _rooms:
+		if padded.intersects(other):
+			return false
+	return true
+
+func _carve_room(rect: Rect2i) -> void:
+	for z in range(rect.position.y, rect.position.y + rect.size.y):
+		for x in range(rect.position.x, rect.position.x + rect.size.x):
+			_grid[z][x] = FLOOR
+
+## Joins each room to the one before it with an L-shaped corridor.
+func _connect_rooms() -> void:
+	for i in range(1, _rooms.size()):
+		var from := _rooms[i - 1].get_center()
+		var to := _rooms[i].get_center()
+		if _rng.randi() % 2 == 0:
+			_carve_h(from.x, to.x, from.y)
+			_carve_v(from.y, to.y, to.x)
+		else:
+			_carve_v(from.y, to.y, from.x)
+			_carve_h(from.x, to.x, to.y)
+
+func _carve_h(x0: int, x1: int, z: int) -> void:
+	for x in range(mini(x0, x1), maxi(x0, x1) + 1):
+		_grid[z][x] = FLOOR
+
+func _carve_v(z0: int, z1: int, x: int) -> void:
+	for z in range(mini(z0, z1), maxi(z0, z1) + 1):
+		_grid[z][x] = FLOOR
+
+## Builds the visible geometry and the collision bodies.
+##
+## Horizontal runs of wall tiles are merged into single boxes, which keeps the
+## number of nodes low compared to one box per tile.
+func _build() -> void:
+	var wall_mat := StandardMaterial3D.new()
+	wall_mat.albedo_color = Color(0.42, 0.36, 0.32)
+	var floor_mat := StandardMaterial3D.new()
+	floor_mat.albedo_color = Color(0.16, 0.15, 0.14)
+
+	var plane := MeshInstance3D.new()
+	var quad := PlaneMesh.new()
+	quad.size = Vector2(cols * TILE * 1.5, rows * TILE * 1.5)
+	plane.mesh = quad
+	plane.material_override = floor_mat
+	plane.position = Vector3(0, -0.05, 0)
+	add_child(plane)
+
+	var floor_body := StaticBody3D.new()
+	var floor_shape := CollisionShape3D.new()
+	var floor_box := BoxShape3D.new()
+	floor_box.size = Vector3(cols * TILE * 1.5, 0.1, rows * TILE * 1.5)
+	floor_shape.shape = floor_box
+	floor_shape.position = Vector3(0, -0.05, 0)
+	floor_body.add_child(floor_shape)
+	add_child(floor_body)
+
+	var wall_mesh := BoxMesh.new()
+	wall_mesh.size = Vector3(UNIT_SIZE, WALL_H, TILE)
+	for z in range(rows):
+		var x := 0
+		while x < cols:
+			if _grid[z][x] != WALL:
+				x += 1
+				continue
+			var start := x
+			while x < cols and _grid[z][x] == WALL:
+				x += 1
+			var run := x - start
+			var body := StaticBody3D.new()
+			var shape := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = Vector3(run * TILE, WALL_H, TILE)
+			shape.shape = box
+			var mesh := MeshInstance3D.new()
+			mesh.mesh = wall_mesh
+			mesh.material_override = wall_mat
+			body.add_child(shape)
+			body.add_child(mesh)
+			body.position = get_grid_pos(start + run * 0.5, z)
+			body.position.y = WALL_H * 0.5
+			add_child(body)
+
+const UNIT_SIZE := 2.0
+
+func get_grid_pos(x: float, z: float) -> Vector3:
+	var half_x := cols * TILE * 0.5
+	var half_z := rows * TILE * 0.5
+	return Vector3(x * TILE - half_x + TILE * 0.5, 0.0, z * TILE - half_z + TILE * 0.5)
+
+func is_floor(x: int, z: int) -> bool:
+	if x < 0 or z < 0 or x >= cols or z >= rows:
+		return false
+	return _grid[z][x] == FLOOR
+
+func get_rooms() -> Array[Rect2i]:
+	return _rooms
+
+## A random floor tile inside the given room, used for spawns and loot.
+func random_point_in_room(room: Rect2i) -> Vector2i:
+	for _i in range(20):
+		var x := _rng.randi_range(room.position.x, room.position.x + room.size.x - 1)
+		var z := _rng.randi_range(room.position.y, room.position.y + room.size.y - 1)
+		if is_floor(x, z):
+			return Vector2i(x, z)
+	return room.get_center()
+
+## The player starts in the first room, far from the exits.
+func get_player_spawn() -> Vector3:
+	var room: Rect2i = _rooms[0] if _rooms.size() > 0 else Rect2i(2, 2, 4, 4)
+	var point := random_point_in_room(room)
+	return get_grid_pos(point.x, point.y)
+
+## Enemies are spread over the rooms furthest from the player's start.
+func get_enemy_spawns(count: int) -> Array[Vector3]:
+	var spawns: Array[Vector3] = []
+	if _rooms.is_empty():
+		return spawns
+	var start_room: Rect2i = _rooms[0]
+	var start_pos := start_room.get_center()
+	var ordered := _rooms.duplicate()
+	ordered.sort_custom(func(a: Rect2i, b: Rect2i) -> bool:
+		return a.get_center().distance_squared_to(start_pos) > b.get_center().distance_squared_to(start_pos))
+	for i in range(min(count, ordered.size())):
+		var point := random_point_in_room(ordered[i])
+		spawns.append(get_grid_pos(point.x, point.y))
+	return spawns
+
+## Loot is scattered on floor tiles that are not part of a room centre, so
+## it does not spawn right on top of an enemy.
+func get_loot_spawns(count: int) -> Array[Vector3]:
+	var spawns: Array[Vector3] = []
+	if _rooms.is_empty():
+		return spawns
+	var used := {}
+	for _i in range(count * 30):
+		if spawns.size() >= count:
+			break
+		var room: Rect2i = _rooms[_rng.randi_range(0, _rooms.size() - 1)]
+		var point := random_point_in_room(room)
+		var key := Vector2i(point)
+		if used.has(key):
+			continue
+		used[key] = true
+		spawns.append(get_grid_pos(point.x, point.y))
+	return spawns

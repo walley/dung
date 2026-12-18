@@ -1,0 +1,270 @@
+extends SceneTree
+
+const SoldierScene := preload("res://models/Soldier.glb")
+const XbotScene := preload("res://models/Xbot.glb")
+
+func _initialize() -> void:
+	_build_dungeon()
+	_build_player()
+	_build_enemy()
+	_build_pickup()
+	_build_hud()
+	_build_main()
+	quit()
+
+func _save(packed: PackedScene, path: String) -> void:
+	var err := ResourceSaver.save(packed, path)
+	if err != OK:
+		push_error("Failed to save %s: %s" % [path, err])
+	else:
+		print("Saved ", path)
+
+func _build_dungeon() -> void:
+	var root := StaticBody3D.new()
+	root.name = "Dungeon"
+	root.set_script(load("res://scripts/dungeon.gd"))
+	var packed := PackedScene.new()
+	packed.pack(root)
+	_save(packed, "res://scenes/dungeon.tscn")
+
+## Builds a character whose visual body is an animated glTF humanoid.
+## The model is parented to a "Model" pivot so we can scale/rotate it without
+## touching the animation rig.
+func _make_humanoid(
+		root_name: String,
+		script_path: String,
+		model_scene: PackedScene,
+		model_scale: float,
+		model_yaw: float,
+		anim_idle: String,
+		anim_walk: String,
+		anim_run: String
+) -> CharacterBody3D:
+	var root := CharacterBody3D.new()
+	root.name = root_name
+	root.set_script(load(script_path))
+
+	var model := model_scene.instantiate()
+	model.name = "Model"
+	model.scale = Vector3.ONE * model_scale
+	model.rotation.y = model_yaw
+	root.add_child(model)
+	model.owner = root
+
+	# The rig repair and the punch animation are applied at runtime by
+	# Humanoid._prepare_model(): the model is stored in the scene as an
+	# instance of the imported .glb, and changes to an instance's internals
+	# are not serialised into the .tscn file.
+
+	var shape := CollisionShape3D.new()
+	shape.name = "BodyShape"
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.4
+	capsule.height = 1.7
+	shape.shape = capsule
+	shape.position = Vector3(0, 0.85, 0)
+	root.add_child(shape)
+	shape.owner = root
+
+	# Expose the animation names on the script instance.
+	root.set("anim_idle", anim_idle)
+	root.set("anim_walk", anim_walk)
+	root.set("anim_run", anim_run)
+	return root
+
+func _build_player() -> void:
+	var root := _make_humanoid(
+		"Player",
+		"res://scripts/player_stats.gd",
+		SoldierScene,
+		0.9,
+		0.0,
+		"Idle",
+		"Walk",
+		"Run"
+	)
+	var packed := PackedScene.new()
+	packed.pack(root)
+	_save(packed, "res://scenes/player.tscn")
+
+func _build_enemy() -> void:
+	var root := _make_humanoid(
+		"Enemy",
+		"res://scripts/enemy.gd",
+		XbotScene,
+		# The Xbot is a bulky robot. Scaled down it reads as a smaller,
+		# tougher foe next to the slim soldier rather than a giant.
+		0.72,
+		0.0,
+		"idle",
+		"walk",
+		"run"
+	)
+	var packed := PackedScene.new()
+	packed.pack(root)
+	_save(packed, "res://scenes/enemy.tscn")
+
+func _build_pickup() -> void:
+	var root := Area3D.new()
+	root.name = "Pickup"
+	root.set_script(load("res://scripts/pickup.gd"))
+
+	var mesh := MeshInstance3D.new()
+	mesh.name = "Mesh"
+	var box := BoxMesh.new()
+	box.size = Vector3(0.35, 0.35, 0.35)
+	mesh.mesh = box
+	mesh.position = Vector3(0, 0.5, 0)
+	root.add_child(mesh)
+	mesh.owner = root
+
+	var shape := CollisionShape3D.new()
+	shape.name = "Shape"
+	var sphere := SphereShape3D.new()
+	sphere.radius = 0.7
+	shape.shape = sphere
+	shape.position = Vector3(0, 0.5, 0)
+	root.add_child(shape)
+	shape.owner = root
+
+	var packed := PackedScene.new()
+	packed.pack(root)
+	_save(packed, "res://scenes/pickup.tscn")
+
+func _build_hud() -> void:
+	var root := CanvasLayer.new()
+	root.name = "Hud"
+	root.set_script(load("res://scripts/hud.gd"))
+
+	var margin := MarginContainer.new()
+	margin.name = "Margin"
+	margin.anchor_left = 0.0
+	margin.anchor_top = 0.0
+	margin.anchor_right = 1.0
+	margin.anchor_bottom = 1.0
+	margin.offset_left = 0.0
+	margin.offset_top = 0.0
+	margin.offset_right = 0.0
+	margin.offset_bottom = 0.0
+	margin.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	margin.grow_vertical = Control.GROW_DIRECTION_BOTH
+	margin.add_theme_constant_override("margin_left", 16)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	root.add_child(margin)
+	margin.owner = root
+
+	var vbox := VBoxContainer.new()
+	vbox.name = "VBox"
+	vbox.add_theme_constant_override("separation", 6)
+	margin.add_child(vbox)
+	vbox.owner = root
+
+	var level_label := Label.new()
+	level_label.name = "LevelLabel"
+	level_label.text = "Level 1"
+	vbox.add_child(level_label)
+	level_label.owner = root
+
+	var health_label := Label.new()
+	health_label.name = "HealthLabel"
+	health_label.text = "HP  100 / 100"
+	vbox.add_child(health_label)
+	health_label.owner = root
+
+	var health_bar := ProgressBar.new()
+	health_bar.name = "HealthBar"
+	health_bar.max_value = 100
+	health_bar.value = 100
+	health_bar.custom_minimum_size = Vector2(240, 18)
+	vbox.add_child(health_bar)
+	health_bar.owner = root
+
+	var enemies_label := Label.new()
+	enemies_label.name = "EnemiesLabel"
+	enemies_label.text = "Enemies left: 0"
+	vbox.add_child(enemies_label)
+	enemies_label.owner = root
+
+	var inventory_label := Label.new()
+	inventory_label.name = "InventoryLabel"
+	inventory_label.text = ""
+	vbox.add_child(inventory_label)
+	inventory_label.owner = root
+
+	var spacer := Control.new()
+	spacer.name = "Spacer"
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vbox.add_child(spacer)
+	spacer.owner = root
+
+	var toast_label := Label.new()
+	toast_label.name = "ToastLabel"
+	toast_label.text = ""
+	toast_label.visible = false
+	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	toast_label.add_theme_font_size_override("font_size", 24)
+	vbox.add_child(toast_label)
+	toast_label.owner = root
+
+	var message_label := Label.new()
+	message_label.name = "MessageLabel"
+	message_label.text = ""
+	message_label.visible = false
+	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	message_label.add_theme_font_size_override("font_size", 48)
+	message_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	message_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	vbox.add_child(message_label)
+	message_label.owner = root
+
+	var packed := PackedScene.new()
+	packed.pack(root)
+	_save(packed, "res://scenes/hud.tscn")
+
+func _build_main() -> void:
+	var root := Node3D.new()
+	root.name = "Main"
+	root.set_script(load("res://scripts/main.gd"))
+
+	var light := DirectionalLight3D.new()
+	light.name = "Sun"
+	light.rotation = Vector3(deg_to_rad(-55), deg_to_rad(-35), 0)
+	light.light_energy = 1.1
+	root.add_child(light)
+	light.owner = root
+
+	var env := WorldEnvironment.new()
+	env.name = "WorldEnvironment"
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color(0.05, 0.05, 0.07)
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(0.7, 0.7, 0.72)
+	environment.ambient_light_energy = 0.6
+	env.environment = environment
+	root.add_child(env)
+	env.owner = root
+
+	var dungeon_scene: PackedScene = load("res://scenes/dungeon.tscn")
+	var dungeon := dungeon_scene.instantiate()
+	dungeon.name = "Dungeon"
+	root.add_child(dungeon)
+	dungeon.owner = root
+
+	var camera := Camera3D.new()
+	camera.name = "Camera"
+	camera.set_script(load("res://scripts/iso_camera.gd"))
+	root.add_child(camera)
+	camera.owner = root
+
+	var hud_scene: PackedScene = load("res://scenes/hud.tscn")
+	var hud := hud_scene.instantiate()
+	hud.name = "Hud"
+	root.add_child(hud)
+	hud.owner = root
+
+	var packed := PackedScene.new()
+	packed.pack(root)
+	_save(packed, "res://scenes/main.tscn")
