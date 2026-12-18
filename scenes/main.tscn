@@ -14,21 +14,21 @@ ambient_light_source = 2
 ambient_light_color = Color(0.7, 0.7, 0.72, 1)
 ambient_light_energy = 0.6
 
-[node name="Main" type="Node3D" unique_id=1651551788]
+[node name="Main" type="Node3D" unique_id=547058296]
 script = ExtResource("1_tefeu")
 
-[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1473837586]
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1895623919]
 transform = Transform3D(0.81915206, 0.46984634, -0.32898995, 0, 0.57357645, 0.81915206, 0.57357645, -0.6710101, 0.46984634, 0, 0, 0)
 light_energy = 1.1
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=2042925854]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=368383744]
 environment = SubResource("Environment_eb6dy")
 
-[node name="Dungeon" type="StaticBody3D" parent="." unique_id=736878114 instance=ExtResource("2_o6xl0")]
+[node name="Dungeon" type="StaticBody3D" parent="." unique_id=773309959 instance=ExtResource("2_o6xl0")]
 script = ExtResource("3_tipki")
 
-[node name="Camera" type="Camera3D" parent="." unique_id=1203398213]
+[node name="Camera" type="Camera3D" parent="." unique_id=840349962]
 script = ExtResource("4_85g3d")
 
-[node name="Hud" type="CanvasLayer" parent="." unique_id=1376822946 instance=ExtResource("5_choun")]
+[node name="Hud" type="CanvasLayer" parent="." unique_id=1748935955 instance=ExtResource("5_choun")]
 script = ExtResource("6_ya4ey")

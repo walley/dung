@@ -23,7 +23,10 @@ var _grid: Array = []
 var _rooms: Array[Rect2i] = []
 var _rng := RandomNumberGenerator.new()
 
-func _ready() -> void:
+## Public API: generate the dungeon for a specific level.
+## Safe to call multiple times; clears previous geometry first.
+func generate(p_level: int) -> void:
+	level = p_level
 	_generate()
 	_build()
 
@@ -94,7 +97,11 @@ func _carve_v(z0: int, z1: int, x: int) -> void:
 ##
 ## Horizontal runs of wall tiles are merged into single boxes, which keeps the
 ## number of nodes low compared to one box per tile.
+## Any previously generated geometry is cleared first, so this is safe to call
+## multiple times (e.g. when transitioning levels).
 func _build() -> void:
+	_clear_geometry()
+
 	var wall_mat := StandardMaterial3D.new()
 	wall_mat.albedo_color = Color(0.42, 0.36, 0.32)
 	var floor_mat := StandardMaterial3D.new()
@@ -118,7 +125,7 @@ func _build() -> void:
 	add_child(floor_body)
 
 	var wall_mesh := BoxMesh.new()
-	wall_mesh.size = Vector3(UNIT_SIZE, WALL_H, TILE)
+	wall_mesh.size = Vector3(TILE, WALL_H, TILE)
 	for z in range(rows):
 		var x := 0
 		while x < cols:
@@ -206,3 +213,13 @@ func get_loot_spawns(count: int) -> Array[Vector3]:
 		used[key] = true
 		spawns.append(get_grid_pos(point.x, point.y))
 	return spawns
+
+## Clears all geometry built by _build(), making it safe to call _build() again.
+func _clear_geometry() -> void:
+	var to_remove: Array[Node3D] = []
+	for child in get_children():
+		if child is StaticBody3D or child is MeshInstance3D:
+			to_remove.append(child)
+	for node in to_remove:
+		remove_child(node)
+		node.queue_free()

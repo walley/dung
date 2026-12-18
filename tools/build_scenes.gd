@@ -44,11 +44,18 @@ func _make_humanoid(
 	root.name = root_name
 	root.set_script(load(script_path))
 
+	# Create a pivot to hold the model so the AnimationPlayer
+	# doesn't overwrite the facing correction we apply in _prepare_model.
+	var pivot := Node3D.new()
+	pivot.name = "ModelPivot"
+	pivot.rotation.y = model_yaw
+	root.add_child(pivot)
+	pivot.owner = root
+
 	var model := model_scene.instantiate()
 	model.name = "Model"
 	model.scale = Vector3.ONE * model_scale
-	model.rotation.y = model_yaw
-	root.add_child(model)
+	pivot.add_child(model)
 	model.owner = root
 
 	# The rig repair and the punch animation are applied at runtime by

@@ -44,7 +44,7 @@ func _ready() -> void:
 ## stored in the scene as an instance of the imported .glb: changes made to the
 ## instance's internals are not serialised into the .tscn file.
 func _prepare_model() -> void:
-	var model := get_node_or_null(model_node_name)
+	var model := get_node_or_null("ModelPivot/Model")
 	if model == null:
 		return
 	HumanoidModel.fix(model)
@@ -57,10 +57,13 @@ func _prepare_model() -> void:
 ## points down -Z, the Xbot down +Z), and the correction is measured from the
 ## rig itself, so it works for any model without a hand tuned yaw.
 func _align_facing(model: Node3D) -> void:
+	var pivot = get_node_or_null("ModelPivot")
+	if pivot == null:
+		return
 	var correction := HumanoidModel.facing_correction(model)
 	if is_zero_approx(correction):
 		return
-	model.rotation.y += correction
+	pivot.rotation.y += correction
 
 func _find_animation_player(node: Node) -> AnimationPlayer:
 	if node is AnimationPlayer:
@@ -103,6 +106,16 @@ func face_direction(direction: Vector3) -> void:
 	var d := Vector3(direction.x, 0.0, direction.z)
 	if d.length() < 0.001:
 		return
+	var model := get_node_or_null("ModelPivot/Model")
+	var pivot = get_node_or_null("ModelPivot")
+	if model != null and pivot != null:
+		var model_forward := HumanoidModel.facing_direction(model)
+		if model_forward.length() > 0.5:
+			# The pivot rotation needed so that the model's visual forward
+			# in world space equals `direction`.
+			var angle = atan2(direction.x, direction.z) - atan2(model_forward.x, model_forward.z)
+			pivot.rotation.y = angle
+			return
 	look_at(global_position + d, Vector3.UP)
 
 ## Picks the animation matching the current movement speed.

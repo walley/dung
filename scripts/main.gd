@@ -20,9 +20,7 @@ func _ready() -> void:
 
 ## Builds the dungeon, the player and the enemies for the given level.
 func _build_level(level: int) -> void:
-	dungeon.level = level
-	dungeon._generate()
-	dungeon._build()
+	dungeon.generate(level)
 
 	player = PlayerScene.instantiate()
 	player.position = dungeon.get_player_spawn()
