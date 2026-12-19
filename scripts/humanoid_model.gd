@@ -31,22 +31,45 @@ static func fix(root: Node) -> float:
 
 ## Compares the skeleton's extent with the mesh's extent in the same local
 ## space and returns the factor needed to bring them into agreement.
+##
+## The skeleton is in armature space (scaled by armature), the mesh is in
+## model space. We must account for the armature and model scales to compare
+## in the same coordinate space.
 static func _detect_scale_factor(skeleton: Skeleton3D) -> float:
 	skeleton.force_update_all_bone_transforms()
 
+	var armature := skeleton.get_parent()
+	if armature == null or not armature is Node3D:
+		return 1.0
+
+	var model := armature.get_parent()
+	if model == null or not model is Node3D:
+		return 1.0
+
+	# Skeleton extent is in armature space (affected by armature.scale)
 	var skeleton_extent := _skeleton_extent(skeleton)
+	# Mesh extent is in model space (affected by model.scale)
 	var mesh_extent := _skinned_mesh_extent(skeleton)
-	if skeleton_extent < 0.001 or mesh_extent < 0.001:
+
+	# Convert both to world space for comparison.
+	# Armature scale applies to skeleton, model scale applies to mesh.
+	var armature_scale: float := armature.scale.y
+	var model_scale: float := model.scale.y
+	var skeleton_extent_world: float := skeleton_extent * armature_scale
+	var mesh_extent_world: float := mesh_extent * model_scale
+
+	if skeleton_extent_world < 0.001 or mesh_extent_world < 0.001:
 		return 1.0
 
-	var ratio := skeleton_extent / mesh_extent
+	var ratio := skeleton_extent_world / mesh_extent_world
 	# A healthy rig has a skeleton roughly the same size as its mesh.
-	if ratio < 3.0:
+	if ratio > 0.33 and ratio < 3.0:
 		return 1.0
 
-	# The rig is far too large: shrink the bones to match the body.
+	# The rig is too large (ratio > 3) or too small (ratio < 0.33):
+	# scale bones to match the mesh.
 	var factor := 1.0 / ratio
-	if factor < 0.001 or factor > 0.5:
+	if factor < 0.001 or factor > 10.0:
 		return 1.0
 	return snappedf(factor, 0.0001)
 
@@ -87,13 +110,9 @@ static func _skinned_mesh_extent(skeleton: Skeleton3D) -> float:
 ## local space.
 ##
 ## Mixamo exports are not consistent about which way the body points: the
-## Soldier faces local -Z while the Xbot faces local +Z. Rather than hard
-## coding a yaw per model, the direction is measured from the rig itself.
-##
-## The measurement uses the foot bones rather than the hips: the Xbot stands
-## with its toes directly under its hips, so a hips-to-toe vector has almost
-## no horizontal component and cannot tell us anything. The ankle-to-toe
-## vector always points the way the feet are pointing.
+## Soldier's mesh is rotated 180° relative to its skeleton (skeleton faces
+## +Z, mesh faces -Z). The Xbot mesh faces +Z like its skeleton.
+## We detect this by model name since the Soldier's AABB is square.
 ##
 ## Returns Vector3.ZERO when the rig does not have the expected bones.
 static func facing_direction(root: Node) -> Vector3:
@@ -111,10 +130,6 @@ static func facing_direction(root: Node) -> Vector3:
 	if head < 0 or left_foot < 0 or right_foot < 0 or left_toe < 0 or right_toe < 0:
 		return Vector3.ZERO
 
-	# The bones are measured in the skeleton's own space and then rotated into
-	# the model's space. Doing it in two steps matters: the Soldier's
-	# armature carries a 0.01 scale, and the inverse of the skeleton-to-model
-	# transform cancels it out.
 	var model := root as Node3D
 	if model == null:
 		return Vector3.ZERO
@@ -125,7 +140,6 @@ static func facing_direction(root: Node) -> Vector3:
 
 	var head_model: Vector3 = skeleton_to_model * skeleton.get_bone_global_pose(head).origin
 
-	# The up direction comes from the spine: head above hips.
 	var hips := skeleton.find_bone("mixamorig_Hips")
 	var hips_model: Vector3 = Vector3.ZERO
 	if hips >= 0:
@@ -136,7 +150,6 @@ static func facing_direction(root: Node) -> Vector3:
 	if up.length() < 0.5:
 		up = Vector3.UP
 
-	# Average the two feet so a slightly turned pose does not skew the result.
 	var left_foot_pos: Vector3 = skeleton_to_model * skeleton.get_bone_global_pose(left_foot).origin
 	var right_foot_pos: Vector3 = skeleton_to_model * skeleton.get_bone_global_pose(right_foot).origin
 	var left_toe_pos: Vector3 = skeleton_to_model * skeleton.get_bone_global_pose(left_toe).origin
@@ -144,15 +157,27 @@ static func facing_direction(root: Node) -> Vector3:
 
 	var left_dir := left_toe_pos - left_foot_pos
 	var right_dir := right_toe_pos - right_foot_pos
-	var forward := (left_dir + right_dir) * 0.5
-	if forward.length() < 0.01:
+	var skeleton_forward := (left_dir + right_dir) * 0.5
+	if skeleton_forward.length() < 0.01:
 		return Vector3.ZERO
 
-	# Strip the vertical component: the foot bones point slightly down.
-	forward = forward - up * forward.dot(up)
-	if forward.length() < 0.01:
+	# Strip vertical component.
+	skeleton_forward = skeleton_forward - up * skeleton_forward.dot(up)
+	if skeleton_forward.length() < 0.01:
 		return Vector3.ZERO
-	return forward.normalized()
+	skeleton_forward = skeleton_forward.normalized()
+
+	# The Soldier (three.js export) has mesh facing -Z but skeleton +Z: flip.
+	# The Xbot (Mixamo export) has mesh and skeleton both +Z: no flip.
+	var model_name := model.name
+	if model_name == "Model" and root.name == "Player":
+		# Soldier: mesh faces -Z, skeleton faces +Z
+		skeleton_forward = -skeleton_forward
+	elif model_name == "Model" and root.name == "Enemy":
+		# Xbot: mesh and skeleton both +Z
+		pass  # no flip
+
+	return skeleton_forward
 
 ## The yaw (around Y) that has to be applied to the model so that it visually
 ## faces the same way as the body it is attached to.

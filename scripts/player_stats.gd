@@ -16,9 +16,10 @@ const DAMAGE := 25
 const ATTACK_COOLDOWN := 0.6
 const MAX_POTIONS := 5
 
-# Camera is fixed at 45° around Y; map screen up to world -X -Z direction.
-const SCREEN_RIGHT := Vector3(0.7071, 0.0, -0.7071)
-const SCREEN_UP := Vector3(-0.7071, 0.0, -0.7071)
+# Camera is fixed at 45° around Y; map screen up to world +X +Z direction.
+# Isometric camera at (1,1,-1) looking at origin: screen up = world +X +Z
+const SCREEN_RIGHT := Vector3(0.7071, 0.0, 0.7071)
+const SCREEN_UP := Vector3(0.7071, 0.0, -0.7071)
 
 @export var attack_range := ATTACK_RANGE
 @export var attack_cooldown := ATTACK_COOLDOWN

@@ -7,14 +7,14 @@
 radius = 0.4
 height = 1.7
 
-[node name="Player" type="CharacterBody3D" unique_id=1458537932]
+[node name="Player" type="CharacterBody3D" unique_id=1581080395]
 script = ExtResource("1_g2els")
 
-[node name="ModelPivot" type="Node3D" parent="." unique_id=243820904]
+[node name="ModelPivot" type="Node3D" parent="." unique_id=1763395490]
 
 [node name="Model" type="Node3D" parent="ModelPivot" unique_id=1162926331 instance=ExtResource("2_qhqgy")]
 transform = Transform3D(0.9, 0, 0, 0, 0.9, 0, 0, 0, 0.9, 0, 0, 0)
 
-[node name="BodyShape" type="CollisionShape3D" parent="." unique_id=2134756738]
+[node name="BodyShape" type="CollisionShape3D" parent="." unique_id=1710131716]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, 0)
 shape = SubResource("CapsuleShape3D_dqkch")

@@ -2,5 +2,5 @@
 
 [ext_resource type="Script" path="res://scripts/dungeon.gd" id="1_ubp1v"]
 
-[node name="Dungeon" type="StaticBody3D" unique_id=773309959]
+[node name="Dungeon" type="StaticBody3D" unique_id=699758940]
 script = ExtResource("1_ubp1v")

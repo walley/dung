@@ -2,10 +2,10 @@
 
 [ext_resource type="Script" path="res://scripts/hud.gd" id="1_ahhtf"]
 
-[node name="Hud" type="CanvasLayer" unique_id=1748935955]
+[node name="Hud" type="CanvasLayer" unique_id=446913779]
 script = ExtResource("1_ahhtf")
 
-[node name="Margin" type="MarginContainer" parent="." unique_id=1461669140]
+[node name="Margin" type="MarginContainer" parent="." unique_id=1209209640]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -16,41 +16,41 @@ theme_override_constants/margin_top = 12
 theme_override_constants/margin_right = 16
 theme_override_constants/margin_bottom = 12
 
-[node name="VBox" type="VBoxContainer" parent="Margin" unique_id=1641521739]
+[node name="VBox" type="VBoxContainer" parent="Margin" unique_id=864911819]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="LevelLabel" type="Label" parent="Margin/VBox" unique_id=1109831932]
+[node name="LevelLabel" type="Label" parent="Margin/VBox" unique_id=1607494858]
 layout_mode = 2
 text = "Level 1"
 
-[node name="HealthLabel" type="Label" parent="Margin/VBox" unique_id=608460957]
+[node name="HealthLabel" type="Label" parent="Margin/VBox" unique_id=577420158]
 layout_mode = 2
 text = "HP  100 / 100"
 
-[node name="HealthBar" type="ProgressBar" parent="Margin/VBox" unique_id=1928149339]
+[node name="HealthBar" type="ProgressBar" parent="Margin/VBox" unique_id=732284493]
 custom_minimum_size = Vector2(240, 18)
 layout_mode = 2
 value = 100.0
 
-[node name="EnemiesLabel" type="Label" parent="Margin/VBox" unique_id=243090795]
+[node name="EnemiesLabel" type="Label" parent="Margin/VBox" unique_id=812186136]
 layout_mode = 2
 text = "Enemies left: 0"
 
-[node name="InventoryLabel" type="Label" parent="Margin/VBox" unique_id=265053574]
+[node name="InventoryLabel" type="Label" parent="Margin/VBox" unique_id=1511091115]
 layout_mode = 2
 
-[node name="Spacer" type="Control" parent="Margin/VBox" unique_id=500875868]
+[node name="Spacer" type="Control" parent="Margin/VBox" unique_id=1500904304]
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="ToastLabel" type="Label" parent="Margin/VBox" unique_id=1244055839]
+[node name="ToastLabel" type="Label" parent="Margin/VBox" unique_id=221167465]
 visible = false
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
 horizontal_alignment = 1
 
-[node name="MessageLabel" type="Label" parent="Margin/VBox" unique_id=294403760]
+[node name="MessageLabel" type="Label" parent="Margin/VBox" unique_id=1751248818]
 visible = false
 layout_mode = 2
 size_flags_vertical = 3
