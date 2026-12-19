@@ -51,25 +51,14 @@ func _prepare_model() -> void:
 	HumanoidAttack.install(model)
 	_align_facing(model)
 
-## Rotates the model so that it visually faces the same way as the body.
+## Rotates the model so its toes point along the body's forward axis.
 ##
-## The models disagree about which local axis they face along (the Soldier
-## points down -Z, the Xbot down +Z). The correction is measured from the
-## rig itself, so it works for any model without a hand tuned yaw.
-##
-## The body handles world-facing via look_at; the model's local rotation
-## compensates for the mesh's orientation relative to the skeleton.
+## The rigs disagree on which local axis the character faces, so the yaw is
+## measured from the feet bones instead of assumed. This runs once at
+## startup; face_direction() then rotates only the body and must not touch
+## the model.
 func _align_facing(model: Node3D) -> void:
-	var pivot = get_node_or_null("ModelPivot")
-	if pivot == null:
-		return
-	var correction := HumanoidModel.facing_correction(model)
-	if is_zero_approx(correction):
-		return
-	# Apply the correction to the model's local rotation, not the pivot.
-	# The pivot is kept at identity (or its initial orientation) so the
-	# AnimationPlayer can animate the model locally.
-	model.rotation.y += correction
+	model.rotation.y = HumanoidModel.facing_yaw(model)
 
 func _find_animation_player(node: Node) -> AnimationPlayer:
 	if node is AnimationPlayer:
@@ -112,17 +101,8 @@ func face_direction(direction: Vector3) -> void:
 	var d := Vector3(direction.x, 0.0, direction.z)
 	if d.length() < 0.001:
 		return
-	# Rotate the body to face the movement direction.
-	# The model is a child of the body; its local rotation is set by the
-	# AnimationPlayer (which animates it to face +Z locally).
-	# For the Soldier (three.js export), the mesh faces -Z locally, so we
-	# need an extra 180° rotation on the model to compensate.
-	var model := get_node_or_null("ModelPivot/Model")
-	if model != null:
-		var is_soldier := (model.name == "Model" and name == "Player")
-		var extra_rot := PI if is_soldier else 0.0
-		model.rotation.y = extra_rot
-	# Now rotate the body to face the movement direction.
+	# look_at points the body's -Z at the target; the model was aligned to
+	# -Z once at startup, so rotating only the body turns the character.
 	look_at(global_position + d, Vector3.UP)
 
 ## Picks the animation matching the current movement speed.

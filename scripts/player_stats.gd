@@ -16,10 +16,11 @@ const DAMAGE := 25
 const ATTACK_COOLDOWN := 0.6
 const MAX_POTIONS := 5
 
-# Camera is fixed at 45° around Y; map screen up to world +X +Z direction.
-# Isometric camera at (1,1,-1) looking at origin: screen up = world +X +Z
-const SCREEN_RIGHT := Vector3(0.7071, 0.0, 0.7071)
-const SCREEN_UP := Vector3(0.7071, 0.0, -0.7071)
+# Fallback mapping for the fixed isometric camera (offset (14, 18, 14)),
+# used when no camera is available. The real mapping is derived from the
+# active camera at runtime, so it cannot drift out of sync with it.
+const SCREEN_RIGHT := Vector3(0.7071, 0.0, -0.7071)
+const SCREEN_UP := Vector3(-0.7071, 0.0, -0.7071)
 
 @export var attack_range := ATTACK_RANGE
 @export var attack_cooldown := ATTACK_COOLDOWN
@@ -51,9 +52,21 @@ func _physics_process(delta: float) -> void:
 		Input.get_axis("move_up", "move_down")
 	)
 
+	var screen_right := SCREEN_RIGHT
+	var screen_up := SCREEN_UP
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam != null:
+		var right := cam.global_transform.basis.x
+		right.y = 0.0
+		var fwd := -cam.global_transform.basis.z
+		fwd.y = 0.0
+		if right.length() > 0.001 and fwd.length() > 0.001:
+			screen_right = right.normalized()
+			screen_up = fwd.normalized()
+
 	var direction := Vector3.ZERO
 	if input_dir.length() > 0.01:
-		direction = (SCREEN_RIGHT * input_dir.x + SCREEN_UP * -input_dir.y).normalized()
+		direction = (screen_right * input_dir.x + screen_up * -input_dir.y).normalized()
 
 	var travelled := move_along(direction, delta)
 	if direction.length() > 0.01:

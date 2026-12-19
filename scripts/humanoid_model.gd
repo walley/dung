@@ -38,12 +38,12 @@ static func fix(root: Node) -> float:
 static func _detect_scale_factor(skeleton: Skeleton3D) -> float:
 	skeleton.force_update_all_bone_transforms()
 
-	var armature := skeleton.get_parent()
-	if armature == null or not armature is Node3D:
+	var armature := skeleton.get_parent() as Node3D
+	if armature == null:
 		return 1.0
 
-	var model := armature.get_parent()
-	if model == null or not model is Node3D:
+	var model := armature.get_parent() as Node3D
+	if model == null:
 		return 1.0
 
 	# Skeleton extent is in armature space (affected by armature.scale)
@@ -53,10 +53,10 @@ static func _detect_scale_factor(skeleton: Skeleton3D) -> float:
 
 	# Convert both to world space for comparison.
 	# Armature scale applies to skeleton, model scale applies to mesh.
-	var armature_scale: float := armature.scale.y
-	var model_scale: float := model.scale.y
-	var skeleton_extent_world: float := skeleton_extent * armature_scale
-	var mesh_extent_world: float := mesh_extent * model_scale
+	var armature_scale := armature.scale.y
+	var model_scale := model.scale.y
+	var skeleton_extent_world := skeleton_extent * armature_scale
+	var mesh_extent_world := mesh_extent * model_scale
 
 	if skeleton_extent_world < 0.001 or mesh_extent_world < 0.001:
 		return 1.0
@@ -106,93 +106,46 @@ static func _skinned_mesh_extent(skeleton: Skeleton3D) -> float:
 		min_y = min(min_y, aabb.position.y)
 	return max_y - min_y
 
-## The direction the character visually faces, expressed in the model's own
-## local space.
+## The yaw (around Y, in radians) that rotates the model so its toes point
+## along the body's forward direction (-Z, matching Godot's look_at).
 ##
-## Mixamo exports are not consistent about which way the body points: the
-## Soldier's mesh is rotated 180° relative to its skeleton (skeleton faces
-## +Z, mesh faces -Z). The Xbot mesh faces +Z like its skeleton.
-## We detect this by model name since the Soldier's AABB is square.
-##
-## Returns Vector3.ZERO when the rig does not have the expected bones.
-static func facing_direction(root: Node) -> Vector3:
+## The rigs disagree on which local axis the character faces, so the toe
+## direction is measured from the feet bones instead of assumed. Call this
+## with the model at identity rotation; the result is absolute, not a delta.
+## Returns 0.0 when the rig does not have the expected bones.
+static func facing_yaw(root: Node) -> float:
 	var skeleton := _find_skeleton(root)
 	if skeleton == null:
-		return Vector3.ZERO
+		return 0.0
+	var model := root as Node3D
+	if model == null:
+		return 0.0
 
 	skeleton.force_update_all_bone_transforms()
-
-	var head := skeleton.find_bone("mixamorig_Head")
 	var left_foot := skeleton.find_bone("mixamorig_LeftFoot")
 	var right_foot := skeleton.find_bone("mixamorig_RightFoot")
 	var left_toe := skeleton.find_bone("mixamorig_LeftToeBase")
 	var right_toe := skeleton.find_bone("mixamorig_RightToeBase")
-	if head < 0 or left_foot < 0 or right_foot < 0 or left_toe < 0 or right_toe < 0:
-		return Vector3.ZERO
-
-	var model := root as Node3D
-	if model == null:
-		return Vector3.ZERO
-
-	var skeleton_to_model: Transform3D = (
-		(model.global_transform.affine_inverse() * skeleton.global_transform).affine_inverse()
-	)
-
-	var head_model: Vector3 = skeleton_to_model * skeleton.get_bone_global_pose(head).origin
-
-	var hips := skeleton.find_bone("mixamorig_Hips")
-	var hips_model: Vector3 = Vector3.ZERO
-	if hips >= 0:
-		hips_model = skeleton_to_model * skeleton.get_bone_global_pose(hips).origin
-	var up := Vector3.UP
-	if hips >= 0:
-		up = (head_model - hips_model).normalized()
-	if up.length() < 0.5:
-		up = Vector3.UP
-
-	var left_foot_pos: Vector3 = skeleton_to_model * skeleton.get_bone_global_pose(left_foot).origin
-	var right_foot_pos: Vector3 = skeleton_to_model * skeleton.get_bone_global_pose(right_foot).origin
-	var left_toe_pos: Vector3 = skeleton_to_model * skeleton.get_bone_global_pose(left_toe).origin
-	var right_toe_pos: Vector3 = skeleton_to_model * skeleton.get_bone_global_pose(right_toe).origin
-
-	var left_dir := left_toe_pos - left_foot_pos
-	var right_dir := right_toe_pos - right_foot_pos
-	var skeleton_forward := (left_dir + right_dir) * 0.5
-	if skeleton_forward.length() < 0.01:
-		return Vector3.ZERO
-
-	# Strip vertical component.
-	skeleton_forward = skeleton_forward - up * skeleton_forward.dot(up)
-	if skeleton_forward.length() < 0.01:
-		return Vector3.ZERO
-	skeleton_forward = skeleton_forward.normalized()
-
-	# The Soldier (three.js export) has mesh facing -Z but skeleton +Z: flip.
-	# The Xbot (Mixamo export) has mesh and skeleton both +Z: no flip.
-	var model_name := model.name
-	if model_name == "Model" and root.name == "Player":
-		# Soldier: mesh faces -Z, skeleton faces +Z
-		skeleton_forward = -skeleton_forward
-	elif model_name == "Model" and root.name == "Enemy":
-		# Xbot: mesh and skeleton both +Z
-		pass  # no flip
-
-	return skeleton_forward
-
-## The yaw (around Y) that has to be applied to the model so that it visually
-## faces the same way as the body it is attached to.
-##
-## Godot's look_at points a node's -Z at the target, so a correctly facing
-## model has its visual forward along local -Z. The returned angle is added
-## to the model's current yaw.
-static func facing_correction(root: Node) -> float:
-	var forward := facing_direction(root)
-	if forward.length() < 0.5:
+	if left_foot < 0 or right_foot < 0 or left_toe < 0 or right_toe < 0:
 		return 0.0
-	# forward is in model space; the model's -Z is what should point the way
-	# the character walks.
-	var target_angle := atan2(forward.x, forward.z)
-	return target_angle + PI
+
+	# Bone pose origins are in skeleton space; bring them into the model's
+	# local space so the measured yaw can be applied to the model directly.
+	var to_model := model.global_transform.affine_inverse() * skeleton.global_transform
+	var left_foot_pos: Vector3 = to_model * skeleton.get_bone_global_pose(left_foot).origin
+	var right_foot_pos: Vector3 = to_model * skeleton.get_bone_global_pose(right_foot).origin
+	var left_toe_pos: Vector3 = to_model * skeleton.get_bone_global_pose(left_toe).origin
+	var right_toe_pos: Vector3 = to_model * skeleton.get_bone_global_pose(right_toe).origin
+
+	var toe := (left_toe_pos - left_foot_pos) + (right_toe_pos - right_foot_pos)
+	toe.y = 0.0
+	if toe.length() < 0.0001:
+		return 0.0
+	toe = toe.normalized()
+
+	var forward := Vector3(0.0, 0.0, -1.0)
+	# Signed angle from the toe direction to the body forward around +Y.
+	return atan2(toe.cross(forward).y, toe.dot(forward))
 
 static func _find_skeletons(node: Node) -> Array:
 	var found := []
@@ -201,9 +154,6 @@ static func _find_skeletons(node: Node) -> Array:
 	for child in node.get_children():
 		found.append_array(_find_skeletons(child))
 	return found
-
-static func _find_skeletons_typed(node: Node) -> Array:
-	return _find_skeletons(node)
 
 static func _find_skeleton(node: Node) -> Skeleton3D:
 	for skeleton in _find_skeletons(node):
