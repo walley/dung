@@ -12,6 +12,8 @@ const WALL_H := 4.0
 const WALL := "#"
 const FLOOR := "."
 
+const WALL_MATERIAL := preload("res://assets/materials/brickOrange/brick_orange.tres")
+
 @export var level := 1
 @export var base_seed := 0
 @export var room_count := 8
@@ -102,8 +104,6 @@ func _carve_v(z0: int, z1: int, x: int) -> void:
 func _build() -> void:
 	_clear_geometry()
 
-	var wall_mat := StandardMaterial3D.new()
-	wall_mat.albedo_color = Color(0.42, 0.36, 0.32)
 	var floor_mat := StandardMaterial3D.new()
 	floor_mat.albedo_color = Color(0.16, 0.15, 0.14)
 
@@ -124,8 +124,6 @@ func _build() -> void:
 	floor_body.add_child(floor_shape)
 	add_child(floor_body)
 
-	var wall_mesh := BoxMesh.new()
-	wall_mesh.size = Vector3(TILE, WALL_H, TILE)
 	for z in range(rows):
 		var x := 0
 		while x < cols:
@@ -142,8 +140,10 @@ func _build() -> void:
 			box.size = Vector3(run * TILE, WALL_H, TILE)
 			shape.shape = box
 			var mesh := MeshInstance3D.new()
-			mesh.mesh = wall_mesh
-			mesh.material_override = wall_mat
+			var mesh_box := BoxMesh.new()
+			mesh_box.size = Vector3(run * TILE, WALL_H, TILE)
+			mesh.mesh = mesh_box
+			mesh.material_override = WALL_MATERIAL
 			body.add_child(shape)
 			body.add_child(mesh)
 			body.position = get_grid_pos(start + run * 0.5, z)
