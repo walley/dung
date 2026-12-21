@@ -1,4 +1,10 @@
-# Third-party 3D models
+# 3D models
+
+## PineTree.tscn
+- Source: generated for this project using Godot's built-in low-poly meshes
+- Used for: reusable stylized pine tree prop
+- Height: approximately 4.7 world units
+- Contains: tapered trunk and three overlapping foliage tiers
 
 ## Soldier.glb
 - Source: https://threejs.org/examples/models/gltf/Soldier.glb

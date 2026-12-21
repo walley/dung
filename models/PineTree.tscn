@@ -1,0 +1,63 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="TrunkMaterial"]
+albedo_color = Color(0.28, 0.16, 0.08, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="NeedlesDark"]
+albedo_color = Color(0.075, 0.24, 0.12, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="NeedlesMid"]
+albedo_color = Color(0.09, 0.31, 0.15, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="NeedlesLight"]
+albedo_color = Color(0.12, 0.37, 0.18, 1)
+roughness = 1.0
+
+[sub_resource type="CylinderMesh" id="TrunkMesh"]
+top_radius = 0.16
+bottom_radius = 0.22
+height = 1.3
+radial_segments = 8
+
+[sub_resource type="ConeMesh" id="LowerBoughMesh"]
+top_radius = 0.04
+bottom_radius = 0.92
+height = 2.35
+radial_segments = 9
+
+[sub_resource type="ConeMesh" id="MiddleBoughMesh"]
+top_radius = 0.035
+bottom_radius = 0.72
+height = 2.1
+radial_segments = 9
+
+[sub_resource type="ConeMesh" id="UpperBoughMesh"]
+top_radius = 0.02
+bottom_radius = 0.53
+height = 1.8
+radial_segments = 9
+
+[node name="PineTree" type="Node3D"]
+
+[node name="Trunk" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.65, 0)
+mesh = SubResource("TrunkMesh")
+material_override = SubResource("TrunkMaterial")
+
+[node name="LowerBoughs" type="MeshInstance3D" parent="."]
+position = Vector3(0, 2.05, 0)
+mesh = SubResource("LowerBoughMesh")
+material_override = SubResource("NeedlesDark")
+
+[node name="MiddleBoughs" type="MeshInstance3D" parent="."]
+position = Vector3(0, 2.95, 0)
+mesh = SubResource("MiddleBoughMesh")
+material_override = SubResource("NeedlesMid")
+
+[node name="UpperBoughs" type="MeshInstance3D" parent="."]
+position = Vector3(0, 3.75, 0)
+mesh = SubResource("UpperBoughMesh")
+material_override = SubResource("NeedlesLight")
