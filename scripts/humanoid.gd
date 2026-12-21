@@ -36,6 +36,22 @@ var _attack_timer := 0.0
 func _ready() -> void:
 	_prepare_model()
 	_anim_player = _find_animation_player(self)
+	_ensure_looping()
+
+## Forces the locomotion clips to loop. The clips imported from the .glb
+## arrive with loop_mode = LOOP_NONE, so they play once and freeze on the
+## last frame while the body keeps gliding. This flips them to LOOP_LINEAR.
+## Setting the same flag repeatedly is idempotent, so sharing the imported
+## Animation resource across instances is fine.
+func _ensure_looping() -> void:
+	if _anim_player == null:
+		return
+	for anim_name in [anim_idle, anim_walk, anim_run]:
+		if anim_name == "" or not _anim_player.has_animation(anim_name):
+			continue
+		var anim := _anim_player.get_animation(anim_name)
+		if anim != null and anim.loop_mode != Animation.LOOP_LINEAR:
+			anim.loop_mode = Animation.LOOP_LINEAR
 
 ## Repairs the model's rig if its skeleton and mesh disagree on scale, and
 ## installs the procedurally generated punch animation.
