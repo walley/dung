@@ -2,6 +2,7 @@
 
 ## PineTree.tscn
 - Source: generated for this project using Godot's built-in low-poly meshes
+- Note: the tiers use `CylinderMesh` with a small top radius (a tapered cylinder reads as a cone); there is no `ConeMesh` in Godot, so the original scene file failed to load.
 - Used for: reusable stylized pine tree prop
 - Height: approximately 4.7 world units
 - Contains: tapered trunk and three overlapping foliage tiers

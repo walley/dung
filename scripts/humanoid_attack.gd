@@ -4,8 +4,9 @@ extends RefCounted
 ## Builds a punch animation for a Mixamo-rigged humanoid.
 ##
 ## Neither the Soldier nor the Xbot model ships a punch clip, so the swing is
-## generated procedurally: a short wind-up, a fast extension of the right arm
-## and a recovery.
+## generated procedurally: a short low cock of the right arm (fist pulled back
+## near the chest), a fast straight extension in front of the body and a
+## recovery. Only the right arm is driven; everything else stays at rest.
 ##
 ## Bone rotations are authored as *directions* rather than Euler angles.
 ## Mixamo bones carry arbitrary local orientations that differ between
@@ -16,8 +17,8 @@ extends RefCounted
 ## derived from the skeleton itself and therefore works for any rig.
 
 const DURATION := 0.55
-const WINDUP := 0.14
-const STRIKE := 0.26
+const WINDUP := 0.10
+const STRIKE := 0.24
 const RECOVER := 0.55
 
 ## The bones driven by the punch, in parent-to-child order.
@@ -226,25 +227,26 @@ class _RigInfo:
 	func _target_direction(bone_name: String, phase: String) -> Vector3:
 		match phase:
 			"windup":
-				# Cock the arm back and up, away from the target.
+				# Cock the arm back at shoulder height, forearm bent with the fist near
+				# the chest - a low wind-up, not a high raise.
 				if bone_name == "mixamorig_RightArm":
-					return (-forward * 0.55 + up * 0.65 + right * 0.15).normalized()
+					return (forward * -0.45 + up * 0.12 + right * 0.1).normalized()
 				if bone_name == "mixamorig_RightForeArm":
-					return (up * 0.85 - forward * 0.25 + right * 0.2).normalized()
+					return (forward * 0.55 + up * 0.3 + right * 0.15).normalized()
 				if bone_name == "mixamorig_RightShoulder":
-					return (-forward * 0.2 + up * 0.15).normalized()
+					return (forward * -0.2 + up * 0.1).normalized()
 				if bone_name == "mixamorig_Spine2":
-					return (right * 0.3 - forward * 0.1).normalized()
+					return (right * 0.25 - forward * 0.05).normalized()
 			"strike":
-				# Drive the fist straight forward.
+				# Drive the fist straight out in front of the body, level with the shoulder.
 				if bone_name == "mixamorig_RightArm":
-					return (forward * 0.95 + up * 0.1).normalized()
+					return (forward * 0.97 + up * 0.03).normalized()
 				if bone_name == "mixamorig_RightForeArm":
-					return (forward * 0.97 + up * 0.05).normalized()
+					return (forward * 0.98 + up * 0.02).normalized()
 				if bone_name == "mixamorig_RightShoulder":
-					return (forward * 0.15).normalized()
+					return (forward * 0.25).normalized()
 				if bone_name == "mixamorig_Spine2":
-					return (-right * 0.35 + forward * 0.05).normalized()
+					return (-right * 0.3 + forward * 0.08).normalized()
 		return Vector3.ZERO
 
 	## Blends the current direction with the target, so the wind-up only

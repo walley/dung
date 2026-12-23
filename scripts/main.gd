@@ -3,6 +3,7 @@ extends Node3D
 const PlayerScene := preload("res://scenes/player.tscn")
 const EnemyScene := preload("res://scenes/enemy.tscn")
 const PickupScene := preload("res://scenes/pickup.tscn")
+const PineTreeScene := preload("res://models/PineTree.tscn")
 
 @onready var dungeon: StaticBody3D = $Dungeon
 @onready var camera: Camera3D = $Camera
@@ -12,6 +13,8 @@ var player: PlayerStats = null
 var enemies: Array = []
 var game_over := false
 var level_cleared := false
+## World-space point under the last left mouse click (on the floor plane).
+var click_world_position := Vector3.ZERO
 
 func _ready() -> void:
 	_setup_input()
@@ -47,6 +50,25 @@ func _build_level(level: int) -> void:
 		enemy.max_health = enemy.health
 		add_child(enemy)
 		enemies.append(enemy)
+
+	# Trees are decorative hazards: they block movement but do not interact
+	# with enemies or loot. They skip the player's start room so spawning is clean.
+	var tree_count := Progress.tree_count_for_level(level)
+	for spawn in dungeon.get_tree_spawns(tree_count):
+		var body := StaticBody3D.new()
+		body.position = spawn["position"]
+		body.rotation.y = spawn["rotation_y"]
+		var shape := CollisionShape3D.new()
+		var cylinder := CylinderShape3D.new()
+		cylinder.radius = 0.35 * spawn["scale"]
+		cylinder.height = 1.6 * spawn["scale"]
+		shape.shape = cylinder
+		shape.position = Vector3(0, 0.8 * spawn["scale"], 0)
+		body.add_child(shape)
+		var tree := PineTreeScene.instantiate()
+		tree.scale = Vector3.ONE * spawn["scale"]
+		body.add_child(tree)
+		add_child(body)
 
 	var loot_count := Progress.loot_count_for_level(level)
 	for spawn_pos in dungeon.get_loot_spawns(loot_count):
@@ -101,8 +123,28 @@ func _end_game(victory: bool) -> void:
 	else:
 		hud.show_message("YOU DIED\nPress R to try again")
 
+## Returns [world_point, found] for the point under a screen position, intersected
+## with the floor plane (y = 0). Used for mouse click -> target position; `found`
+## is false when the ray cannot hit the plane.
+func get_mouse_world_position(screen_pos: Vector2) -> Array:
+	var origin := camera.project_ray_origin(screen_pos)
+	var dir := camera.project_ray_normal(screen_pos)
+	if absf(dir.y) < 0.0001:
+		return [Vector3.ZERO, false]
+	var t := -origin.y / dir.y
+	if t < 0.0:
+		return [Vector3.ZERO, false]
+	return [origin + dir * t, true]
+
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("restart"):
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var result := get_mouse_world_position(event.position)
+		if not result[1] or not dungeon.is_floor_point(result[0]):
+			print("Click ignored (outside walkable area)")
+		else:
+			click_world_position = result[0]
+			print("Click world position: ", click_world_position)
+	elif event.is_action_pressed("restart"):
 		Progress.start_new_game()
 		get_tree().reload_current_scene()
 	elif level_cleared and event.is_action_pressed("attack"):

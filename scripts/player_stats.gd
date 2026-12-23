@@ -51,6 +51,13 @@ func _physics_process(delta: float) -> void:
 		Input.get_axis("move_left", "move_right"),
 		Input.get_axis("move_up", "move_down")
 	)
+	# Numpad corners act as diagonals (7 up-left, 9 up-right, 1 down-left,
+	# 3 down-right). Detected by physical keycode so they work with NumLock on
+	# or off; the logical numpad keycodes change with NumLock state.
+	if Input.is_physical_key_pressed(KEY_KP_7): input_dir += Vector2(-1, -1)
+	if Input.is_physical_key_pressed(KEY_KP_9): input_dir += Vector2(1, -1)
+	if Input.is_physical_key_pressed(KEY_KP_1): input_dir += Vector2(-1, 1)
+	if Input.is_physical_key_pressed(KEY_KP_3): input_dir += Vector2(1, 1)
 
 	var screen_right := SCREEN_RIGHT
 	var screen_up := SCREEN_UP

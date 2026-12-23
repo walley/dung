@@ -214,6 +214,39 @@ func get_loot_spawns(count: int) -> Array[Vector3]:
 		spawns.append(get_grid_pos(point.x, point.y))
 	return spawns
 
+## Returns true when a world-space point lands on a walkable floor tile of
+## the grid (i.e. inside the dungeon and not on wall/void). Used to reject
+## clicks that fall outside the actual dungeon footprint.
+func is_floor_point(world_pos: Vector3) -> bool:
+	var half_x := cols * TILE * 0.5
+	var half_z := rows * TILE * 0.5
+	var x := floori((world_pos.x + half_x) / TILE)
+	var z := floori((world_pos.z + half_z) / TILE)
+	return is_floor(x, z)
+
+## Trees are scattered through the rooms away from the player's start room,
+## so the spawn area stays clear. Returns one dictionary per tree with its
+## position, random yaw and uniform scale.
+func get_tree_spawns(count: int) -> Array[Dictionary]:
+	var spawns: Array[Dictionary] = []
+	if _rooms.size() <= 1:
+		return spawns
+	var used := {}
+	for _i in range(count * 30):
+		if spawns.size() >= count:
+			break
+		var room: Rect2i = _rooms[_rng.randi_range(1, _rooms.size() - 1)]
+		var point := random_point_in_room(room)
+		if used.has(point):
+			continue
+		used[point] = true
+		spawns.append({
+			"position": get_grid_pos(point.x, point.y),
+			"rotation_y": _rng.randf() * TAU,
+			"scale": _rng.randf_range(0.8, 1.3),
+		})
+	return spawns
+
 ## Clears all geometry built by _build(), making it safe to call _build() again.
 func _clear_geometry() -> void:
 	var to_remove: Array[Node3D] = []
