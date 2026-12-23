@@ -4,6 +4,19 @@ const PlayerScene := preload("res://scenes/player.tscn")
 const EnemyScene := preload("res://scenes/enemy.tscn")
 const PickupScene := preload("res://scenes/pickup.tscn")
 const PineTreeScene := preload("res://models/PineTree.tscn")
+const AnimalScene := preload("res://scenes/animal.tscn")
+
+## The six Kobo Low Poly Japanese Animals, with their collision box (w x h x l)
+## from the pack's README and dung-appropriate walk/run speeds. Collision sizes
+## are multiplied by the spawn scale at runtime.
+const ANIMAL_SPECIES := [
+	{"glb": preload("res://models/kobo_sika_deer.glb"), "name": "Sika deer", "size": Vector3(0.30, 1.00, 0.90), "walk": 2.6, "run": 5.0},
+	{"glb": preload("res://models/kobo_inoshishi_boar.glb"), "name": "Wild boar", "size": Vector3(0.38, 0.58, 0.95), "walk": 1.8, "run": 3.4},
+	{"glb": preload("res://models/kobo_shiba_inu.glb"), "name": "Shiba inu", "size": Vector3(0.25, 0.48, 0.60), "walk": 2.2, "run": 4.2},
+	{"glb": preload("res://models/kobo_kitsune_fox.glb"), "name": "Red fox", "size": Vector3(0.22, 0.45, 0.70), "walk": 2.4, "run": 4.6},
+	{"glb": preload("res://models/kobo_tanuki.glb"), "name": "Tanuki", "size": Vector3(0.25, 0.38, 0.60), "walk": 1.7, "run": 3.0},
+	{"glb": preload("res://models/kobo_mike_neko.glb"), "name": "Mike-neko cat", "size": Vector3(0.15, 0.28, 0.40), "walk": 1.9, "run": 3.8},
+]
 
 @onready var dungeon: StaticBody3D = $Dungeon
 @onready var camera: Camera3D = $Camera
@@ -54,7 +67,7 @@ func _build_level(level: int) -> void:
 	# Trees are decorative hazards: they block movement but do not interact
 	# with enemies or loot. They skip the player's start room so spawning is clean.
 	var tree_count := Progress.tree_count_for_level(level)
-	for spawn in dungeon.get_tree_spawns(tree_count):
+	for spawn in dungeon.get_scatter_spawns(tree_count):
 		var body := StaticBody3D.new()
 		body.position = spawn["position"]
 		body.rotation.y = spawn["rotation_y"]
@@ -69,6 +82,28 @@ func _build_level(level: int) -> void:
 		tree.scale = Vector3.ONE * spawn["scale"]
 		body.add_child(tree)
 		add_child(body)
+
+	# Animals are non-hostile scenery that wander freely; they only react when
+	# attacked (see scripts/animal.gd). They skip the player's start room like trees.
+	var animal_count := Progress.animal_count_for_level(level)
+	for spawn in dungeon.get_scatter_spawns(animal_count):
+		var species = ANIMAL_SPECIES[randi() % ANIMAL_SPECIES.size()]
+		var animal := AnimalScene.instantiate()
+		animal.position = spawn["position"]
+		animal.rotation.y = spawn["rotation_y"]
+		animal.display_name = species["name"]
+		animal.walk_speed = species["walk"]
+		animal.run_speed = species["run"]
+		var shape: CollisionShape3D = animal.get_node("BodyShape")
+		var box := BoxShape3D.new()
+		box.size = Vector3(species["size"].x * spawn["scale"], species["size"].y * spawn["scale"], species["size"].z * spawn["scale"])
+		shape.shape = box
+		shape.position = Vector3(0, box.size.y * 0.5, 0)
+		var model: Node3D = species["glb"].instantiate()
+		model.name = "Model"
+		model.scale = Vector3.ONE * spawn["scale"]
+		animal.add_child(model)
+		add_child(animal)
 
 	var loot_count := Progress.loot_count_for_level(level)
 	for spawn_pos in dungeon.get_loot_spawns(loot_count):

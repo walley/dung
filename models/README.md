@@ -44,3 +44,22 @@ Neither model ships a punch clip, so `scripts/humanoid_attack.gd` generates one
 at runtime. Bone rotations are authored as target *directions* in the rig's own
 up/right/forward basis rather than as Euler angles, because Mixamo bones carry
 arbitrary local orientations that differ between exports.
+
+## Kobo Low Poly Japanese Animals (kobo_*.glb)
+- Source: https://www.koboassets.com/packs/low-poly-japanese-animals (Kobo Assets pack, GLB export)
+- Used for: non-hostile roaming animals in the dungeon (see `scripts/animal.gd`)
+- Species: Sika deer, Wild boar, Shiba inu, Red fox, Tanuki, Mike-neko cat
+- Each GLB contains a skinned mesh + embedded palette texture and 16 clips:
+  Idle / Walk / Run / Walk_Back / Jump_Start / Jump_Air / Jump_Land / Attack /
+  Attack2 / Hit / Block / Roar / Death / Pickup / Interact / Spawn (in-place, no root motion)
+- Rig: quadruped rig facing local +Z; the controller rotates the body with
+  `atan2(dir.x, dir.z)` and plays Walk/Run by speed ratio.
+- No collision meshes ship in the GLBs — each animal gets a box collider at
+  runtime (sizes from the pack's README table, scaled per spawn).
+- Behavior: animals wander freely through rooms; they are NOT hostile and never
+  chase or attack the player. When hit by the player's attack they play Hit,
+  then flee away from the player for a few seconds before calming down again.
+  At zero health they play Death, hold the pose briefly, and are removed.
+- License: Kobo Assets pack — royalty-free use in personal/commercial projects;
+  do not resell or redistribute the asset files themselves. Credit welcome
+  ("Assets by Kobo Assets") but not required.

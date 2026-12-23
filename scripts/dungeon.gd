@@ -24,6 +24,12 @@ var rows := 32
 var _grid: Array = []
 var _rooms: Array[Rect2i] = []
 var _rng := RandomNumberGenerator.new()
+## Tiles already claimed by scattered props (trees, animals, loot) so they do
+## not spawn on top of each other within a level. Cleared on every generate().
+var _reserved: Dictionary = {}
+
+func _ready() -> void:
+	add_to_group("dungeon")
 
 ## Public API: generate the dungeon for a specific level.
 ## Safe to call multiple times; clears previous geometry first.
@@ -37,6 +43,7 @@ func _generate() -> void:
 
 	_grid.clear()
 	_rooms.clear()
+	_reserved.clear()
 	for z in range(rows):
 		var row: Array = []
 		for x in range(cols):
@@ -201,16 +208,14 @@ func get_loot_spawns(count: int) -> Array[Vector3]:
 	var spawns: Array[Vector3] = []
 	if _rooms.is_empty():
 		return spawns
-	var used := {}
 	for _i in range(count * 30):
 		if spawns.size() >= count:
 			break
 		var room: Rect2i = _rooms[_rng.randi_range(0, _rooms.size() - 1)]
 		var point := random_point_in_room(room)
-		var key := Vector2i(point)
-		if used.has(key):
+		if _reserved.has(point):
 			continue
-		used[key] = true
+		_reserved[point] = true
 		spawns.append(get_grid_pos(point.x, point.y))
 	return spawns
 
@@ -224,28 +229,39 @@ func is_floor_point(world_pos: Vector3) -> bool:
 	var z := floori((world_pos.z + half_z) / TILE)
 	return is_floor(x, z)
 
-## Trees are scattered through the rooms away from the player's start room,
-## so the spawn area stays clear. Returns one dictionary per tree with its
-## position, random yaw and uniform scale.
-func get_tree_spawns(count: int) -> Array[Dictionary]:
+## Trees and animals are scattered through the rooms away from the player's
+## start room, so the spawn area stays clear. Returns one dictionary per prop
+## with its position, random yaw and uniform scale. Tiles claimed by earlier
+## calls (trees, then animals) are reserved so props never overlap.
+func get_scatter_spawns(count: int) -> Array[Dictionary]:
 	var spawns: Array[Dictionary] = []
 	if _rooms.size() <= 1:
 		return spawns
-	var used := {}
 	for _i in range(count * 30):
 		if spawns.size() >= count:
 			break
 		var room: Rect2i = _rooms[_rng.randi_range(1, _rooms.size() - 1)]
 		var point := random_point_in_room(room)
-		if used.has(point):
+		if _reserved.has(point):
 			continue
-		used[point] = true
+		_reserved[point] = true
 		spawns.append({
 			"position": get_grid_pos(point.x, point.y),
 			"rotation_y": _rng.randf() * TAU,
 			"scale": _rng.randf_range(0.8, 1.3),
 		})
 	return spawns
+
+## A random floor point in any room (including the player's start room), used
+## by animals as wander targets. Returns null when no rooms exist.
+func random_floor_point() -> Variant:
+	if _rooms.is_empty():
+		return null
+	var room: Rect2i = _rooms[_rng.randi_range(0, _rooms.size() - 1)]
+	var point := random_point_in_room(room)
+	if not is_floor(point.x, point.y):
+		return null
+	return get_grid_pos(point.x, point.y)
 
 ## Clears all geometry built by _build(), making it safe to call _build() again.
 func _clear_geometry() -> void:

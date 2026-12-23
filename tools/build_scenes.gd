@@ -7,6 +7,7 @@ func _initialize() -> void:
 	_build_dungeon()
 	_build_player()
 	_build_enemy()
+	_build_animal()
 	_build_pickup()
 	_build_hud()
 	_build_main()
@@ -110,6 +111,28 @@ func _build_enemy() -> void:
 	var packed := PackedScene.new()
 	packed.pack(root)
 	_save(packed, "res://scenes/enemy.tscn")
+
+## Builds the non-hostile animal scene. The visual model is NOT baked in —
+## main.gd instantiates a random species GLB as the "Model" child at runtime,
+## so one scene serves all six animals. Only the collision shape lives here;
+## its size is adjusted per species by main.gd.
+func _build_animal() -> void:
+	var root := CharacterBody3D.new()
+	root.name = "Animal"
+	root.set_script(load("res://scripts/animal.gd"))
+
+	var shape := CollisionShape3D.new()
+	shape.name = "BodyShape"
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.25, 0.5, 0.6)
+	shape.shape = box
+	shape.position = Vector3(0, 0.25, 0)
+	root.add_child(shape)
+	shape.owner = root
+
+	var packed := PackedScene.new()
+	packed.pack(root)
+	_save(packed, "res://scenes/animal.tscn")
 
 func _build_pickup() -> void:
 	var root := Area3D.new()

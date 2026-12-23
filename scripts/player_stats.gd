@@ -103,6 +103,11 @@ func _apply_damage() -> void:
 		if enemy is Node3D and enemy.global_position.distance_to(global_position) <= attack_range:
 			if enemy.has_method("take_damage"):
 				enemy.take_damage(current_damage())
+	# Animals are non-hostile but react when hit: they startle and flee.
+	for animal in get_tree().get_nodes_in_group("animal"):
+		if animal is Node3D and animal.global_position.distance_to(global_position) <= attack_range:
+			if animal.has_method("take_damage"):
+				animal.take_damage(current_damage())
 
 func take_damage(amount: int) -> void:
 	if _dead:
