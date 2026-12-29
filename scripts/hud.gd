@@ -30,8 +30,15 @@ func set_health(current: int, maximum: int) -> void:
 func set_enemies_remaining(count: int) -> void:
 	enemies_label.text = "Enemies left: %d" % count
 
+func set_enemies_visible(visible: bool) -> void:
+	enemies_label.visible = visible
+
 func set_level(level: int) -> void:
 	level_label.text = "Level %d" % level
+
+## Sets the world indicator ("Open World", "Dungeon — Level N").
+func set_world(text: String) -> void:
+	level_label.text = text
 
 func set_inventory(summary: String) -> void:
 	inventory_label.text = summary

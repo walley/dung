@@ -10,6 +10,9 @@ func _ready() -> void:
 	size = ZOOM
 	current = true
 
+func set_zoom(value: float) -> void:
+	size = value
+
 func set_target(player: Node3D) -> void:
 	_player = player
 

@@ -13,6 +13,8 @@ extends CharacterBody3D
 const GRAVITY := 20.0
 const ACCELERATION := 10.0
 const REACH_DISTANCE := 0.5
+## Seconds of near-zero progress against a wall before the heading is changed.
+const STUCK_TIMEOUT := 0.2
 
 @export var display_name := "Animal"
 @export var walk_speed := 2.0
@@ -29,6 +31,12 @@ var _flee_timer := 0.0
 var _death_timer := -1.0
 var _dead := false
 var _rng := RandomNumberGenerator.new()
+## Wall-stuck handling: after this many seconds of near-zero progress, the
+## heading is overridden for a short time so the animal turns away instead of
+## pushing into the same wall forever.
+var _stuck_timer := 0.0
+var _heading_override := Vector3.ZERO
+var _heading_override_left := 0.0
 
 func _ready() -> void:
 	add_to_group("animal")
@@ -99,16 +107,39 @@ func _physics_process(delta: float) -> void:
 				if direction.length() > 0.001:
 					direction = direction.normalized()
 
+	# Wall-stuck override: keep walking the new heading for a short while, then
+	# fall back to normal roaming (which re-picks a fresh target).
+	if _heading_override_left > 0.0 and _state != "hit":
+		_heading_override_left -= delta
+		direction = _heading_override
+		if _state == "flee":
+			speed = run_speed
+		elif _state != "hit":
+			speed = walk_speed
+		if _heading_override_left <= 0.0:
+			_heading_override = Vector3.ZERO
+			_has_target = false
+
 	var wish := Vector3(direction.x, 0.0, direction.z) * speed
 	velocity.x = move_toward(velocity.x, wish.x, ACCELERATION * delta * speed)
 	velocity.z = move_toward(velocity.z, wish.z, ACCELERATION * delta * speed)
 	var before := global_position
 	move_and_slide()
-	var travelled := global_position.distance_to(before)
+	var travelled := Vector3(global_position.x - before.x, 0.0, global_position.z - before.z).length()
 
 	if direction.length() > 0.001:
 		var target_yaw := atan2(direction.x, direction.z)
 		rotation.y = lerp_angle(rotation.y, target_yaw, 6.0 * delta)
+
+	# If the animal pushed forward but barely travelled, it is stuck against a
+	# wall — after a short grace period, change its heading.
+	if direction.length() > 0.001 and travelled < speed * delta * 0.35:
+		_stuck_timer += delta
+		if _stuck_timer >= STUCK_TIMEOUT:
+			_stuck_timer = 0.0
+			_pick_new_heading()
+	else:
+		_stuck_timer = 0.0
 
 	if _state == "hit" or _state == "dead":
 		# Leave the Hit/Death clip alone; it plays once and holds its pose.
@@ -127,7 +158,9 @@ func _physics_process(delta: float) -> void:
 ## the player's start room — animals are harmless and wander freely).
 func _pick_new_target() -> void:
 	_has_target = false
-	var dungeon := get_tree().get_first_node_in_group("dungeon")
+	# The wander target comes from whatever world we are in (dungeon or open
+	# world); both register in the "wander" group and expose random_floor_point().
+	var dungeon := get_tree().get_first_node_in_group("wander")
 	if dungeon == null or not dungeon.has_method("random_floor_point"):
 		return
 	var point = dungeon.random_floor_point()
@@ -137,6 +170,17 @@ func _pick_new_target() -> void:
 	else:
 		# No usable target (e.g. dungeon not ready); pause briefly instead.
 		_pause_left = randf_range(0.5, 1.5)
+
+## Picks a new heading after pushing into a wall: turns 0.6-1.4 radians away
+## from the current heading and walks it for a short time.
+func _pick_new_heading() -> void:
+	var base := 0.0
+	if velocity.length() > 0.01:
+		base = atan2(velocity.x, velocity.z)
+	var turn := _rng.randf_range(PI * 0.6, PI * 1.4) * (1.0 if _rng.randf() < 0.5 else -1.0)
+	var angle := base + turn
+	_heading_override = Vector3(sin(angle), 0.0, cos(angle))
+	_heading_override_left = randf_range(0.7, 1.3)
 
 ## Direction away from the player, or a random heading when there is no player.
 func _flee_direction() -> Vector3:

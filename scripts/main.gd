@@ -4,38 +4,64 @@ const PlayerScene := preload("res://scenes/player.tscn")
 const EnemyScene := preload("res://scenes/enemy.tscn")
 const PickupScene := preload("res://scenes/pickup.tscn")
 const PineTreeScene := preload("res://models/PineTree.tscn")
-const AnimalScene := preload("res://scenes/animal.tscn")
+const StairsScene := preload("res://scenes/stairs.tscn")
+const OpenWorldScene := preload("res://scenes/open_world.tscn")
+const DungeonScene := preload("res://scenes/dungeon.tscn")
 
-## The six Kobo Low Poly Japanese Animals, with their collision box (w x h x l)
-## from the pack's README and dung-appropriate walk/run speeds. Collision sizes
-## are multiplied by the spawn scale at runtime.
-const ANIMAL_SPECIES := [
-	{"glb": preload("res://models/kobo_sika_deer.glb"), "name": "Sika deer", "size": Vector3(0.30, 1.00, 0.90), "walk": 2.6, "run": 5.0},
-	{"glb": preload("res://models/kobo_inoshishi_boar.glb"), "name": "Wild boar", "size": Vector3(0.38, 0.58, 0.95), "walk": 1.8, "run": 3.4},
-	{"glb": preload("res://models/kobo_shiba_inu.glb"), "name": "Shiba inu", "size": Vector3(0.25, 0.48, 0.60), "walk": 2.2, "run": 4.2},
-	{"glb": preload("res://models/kobo_kitsune_fox.glb"), "name": "Red fox", "size": Vector3(0.22, 0.45, 0.70), "walk": 2.4, "run": 4.6},
-	{"glb": preload("res://models/kobo_tanuki.glb"), "name": "Tanuki", "size": Vector3(0.25, 0.38, 0.60), "walk": 1.7, "run": 3.0},
-	{"glb": preload("res://models/kobo_mike_neko.glb"), "name": "Mike-neko cat", "size": Vector3(0.15, 0.28, 0.40), "walk": 1.9, "run": 3.8},
-]
-
-@onready var dungeon: StaticBody3D = $Dungeon
+@onready var world_holder: Node3D = $WorldHolder
 @onready var camera: Camera3D = $Camera
 @onready var hud: CanvasLayer = $Hud
+@onready var sun: DirectionalLight3D = $Sun
+@onready var world_env: WorldEnvironment = $WorldEnvironment
 
 var player: PlayerStats = null
 var enemies: Array = []
 var game_over := false
-var level_cleared := false
-## World-space point under the last left mouse click (on the floor plane).
+## World-space point under the last left mouse click.
 var click_world_position := Vector3.ZERO
+var current_world := "open"      # "open" or "dungeon"
+var dungeon: StaticBody3D = null
+var open_world: Node3D = null
 
 func _ready() -> void:
 	_setup_input()
-	_build_level(Progress.level)
+	_enter_open_world(OpenWorld.get_spawn_position())
 	_update_hud()
 
-## Builds the dungeon, the player and the enemies for the given level.
-func _build_level(level: int) -> void:
+## --- World transitions ------------------------------------------------
+
+func _clear_world() -> void:
+	for child in world_holder.get_children():
+		world_holder.remove_child(child)
+		child.queue_free()
+	enemies.clear()
+	player = null
+	dungeon = null
+	open_world = null
+
+func _enter_open_world(spawn_position: Vector3) -> void:
+	_clear_world()
+	current_world = "open"
+	open_world = OpenWorldScene.instantiate()
+	world_holder.add_child(open_world)
+	open_world.connect("ruin_entered", Callable(self, "_on_ruin_entered"))
+	player = PlayerScene.instantiate()
+	player.position = spawn_position
+	world_holder.add_child(player)
+	player.died.connect(_on_player_died)
+	camera.set_target(player)
+	camera.set_zoom(40.0)
+	_apply_lighting("open")
+	hud.set_world("Open World")
+	hud.set_enemies_visible(false)
+	_update_hud()
+
+func _enter_dungeon(level: int) -> void:
+	_clear_world()
+	current_world = "dungeon"
+	Progress.level = level
+	dungeon = DungeonScene.instantiate()
+	world_holder.add_child(dungeon)
 	dungeon.generate(level)
 
 	player = PlayerScene.instantiate()
@@ -46,26 +72,48 @@ func _build_level(level: int) -> void:
 		var item := Item.by_id(id)
 		if item != null:
 			player.pick_up(item)
-	add_child(player)
+	world_holder.add_child(player)
 	player.died.connect(_on_player_died)
+	camera.set_target(player)
+	camera.set_zoom(22.0)
+	_apply_lighting("dungeon")
 
-	camera._player = player
-	camera.current = true
+	_spawn_enemies(level)
+	_spawn_trees(level)
+	_spawn_animals(level)
+	_spawn_loot(level)
+	_spawn_stairs()
 
+	hud.set_world("Dungeon — Level %d" % level)
+	hud.set_enemies_visible(true)
+	hud.show_toast("Dungeon — Level %d" % level)
+	_update_hud()
+
+func _spawn_stairs() -> void:
+	var up := StairsScene.instantiate()
+	up.position = dungeon.get_stairs_up_pos()
+	up.set("direction", "up")
+	up.connect("used", Callable(self, "_on_stairs_used"))
+	world_holder.add_child(up)
+
+	var down := StairsScene.instantiate()
+	down.position = dungeon.get_stairs_down_pos()
+	down.set("direction", "down")
+	down.connect("used", Callable(self, "_on_stairs_used"))
+	world_holder.add_child(down)
+
+func _spawn_enemies(level: int) -> void:
 	var enemy_count := Progress.enemy_count_for_level(level)
 	for spawn_pos in dungeon.get_enemy_spawns(enemy_count):
 		var enemy := EnemyScene.instantiate()
 		enemy.position = spawn_pos
-		# Later levels hit harder, but the growth is capped so the game
-		# does not become unfair too quickly.
 		enemy.damage = 8 + mini(level - 1, 6) * 2
 		enemy.health = 50 + mini(level - 1, 6) * 10
 		enemy.max_health = enemy.health
-		add_child(enemy)
+		world_holder.add_child(enemy)
 		enemies.append(enemy)
 
-	# Trees are decorative hazards: they block movement but do not interact
-	# with enemies or loot. They skip the player's start room so spawning is clean.
+func _spawn_trees(level: int) -> void:
 	var tree_count := Progress.tree_count_for_level(level)
 	for spawn in dungeon.get_scatter_spawns(tree_count):
 		var body := StaticBody3D.new()
@@ -81,38 +129,73 @@ func _build_level(level: int) -> void:
 		var tree := PineTreeScene.instantiate()
 		tree.scale = Vector3.ONE * spawn["scale"]
 		body.add_child(tree)
-		add_child(body)
+		world_holder.add_child(body)
 
-	# Animals are non-hostile scenery that wander freely; they only react when
-	# attacked (see scripts/animal.gd). They skip the player's start room like trees.
+func _spawn_animals(level: int) -> void:
 	var animal_count := Progress.animal_count_for_level(level)
 	for spawn in dungeon.get_scatter_spawns(animal_count):
-		var species = ANIMAL_SPECIES[randi() % ANIMAL_SPECIES.size()]
-		var animal := AnimalScene.instantiate()
-		animal.position = spawn["position"]
-		animal.rotation.y = spawn["rotation_y"]
-		animal.display_name = species["name"]
-		animal.walk_speed = species["walk"]
-		animal.run_speed = species["run"]
-		var shape: CollisionShape3D = animal.get_node("BodyShape")
-		var box := BoxShape3D.new()
-		box.size = Vector3(species["size"].x * spawn["scale"], species["size"].y * spawn["scale"], species["size"].z * spawn["scale"])
-		shape.shape = box
-		shape.position = Vector3(0, box.size.y * 0.5, 0)
-		var model: Node3D = species["glb"].instantiate()
-		model.name = "Model"
-		model.scale = Vector3.ONE * spawn["scale"]
-		animal.add_child(model)
-		add_child(animal)
+		AnimalFactory.spawn(world_holder, spawn["position"], spawn["rotation_y"], spawn["scale"])
 
+func _spawn_loot(level: int) -> void:
 	var loot_count := Progress.loot_count_for_level(level)
 	for spawn_pos in dungeon.get_loot_spawns(loot_count):
 		var pickup := PickupScene.instantiate()
 		pickup.position = spawn_pos
-		add_child(pickup)
+		world_holder.add_child(pickup)
 		pickup.collected.connect(_on_item_collected)
 
-	hud.set_level(level)
+func _leave_dungeon() -> void:
+	_enter_open_world(OpenWorld.get_gate_position())
+
+func _on_ruin_entered() -> void:
+	if game_over:
+		return
+	# The ruin trigger fires inside a physics callback, so the world swap is
+	# deferred to the next frame.
+	get_tree().create_timer(0.0).timeout.connect(_do_ruin_entered)
+
+func _do_ruin_entered() -> void:
+	Progress.level = 1
+	Progress.save()
+	_enter_dungeon(1)
+
+func _on_stairs_used(direction: String) -> void:
+	if game_over:
+		return
+	# The stairs trigger fires inside a physics callback, so the world swap
+	# is deferred to the next frame.
+	get_tree().create_timer(0.0).timeout.connect(_do_stairs_used.bind(direction))
+
+func _do_stairs_used(direction: String) -> void:
+	if direction == "down":
+		Progress.complete_level()
+		_enter_dungeon(Progress.level)
+	else:
+		if Progress.level > 1:
+			Progress.level -= 1
+			Progress.save()
+			_enter_dungeon(Progress.level)
+		else:
+			_leave_dungeon()
+
+## --- World behaviour --------------------------------------------------
+
+func _apply_lighting(world: String) -> void:
+	var env := world_env.environment
+	if world == "open":
+		env.background_mode = Environment.BG_COLOR
+		env.background_color = Color(0.45, 0.60, 0.85)
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(0.85, 0.88, 0.95)
+		env.ambient_light_energy = 0.9
+		sun.light_energy = 1.4
+	else:
+		env.background_mode = Environment.BG_COLOR
+		env.background_color = Color(0.05, 0.05, 0.07)
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(0.7, 0.7, 0.72)
+		env.ambient_light_energy = 0.6
+		sun.light_energy = 1.1
 
 func _process(_delta: float) -> void:
 	if game_over:
@@ -120,47 +203,28 @@ func _process(_delta: float) -> void:
 	_update_hud()
 	if player != null and is_instance_valid(player) and player.health <= 0:
 		_end_game(false)
-	elif get_tree().get_nodes_in_group("enemy").is_empty() and not level_cleared:
-		_clear_level()
 
 func _update_hud() -> void:
 	if player != null and is_instance_valid(player):
 		hud.set_health(max(0, player.health), player.max_health)
 		hud.set_inventory(player.inventory_summary())
-	hud.set_enemies_remaining(get_tree().get_nodes_in_group("enemy").size())
+	if current_world == "dungeon":
+		hud.set_enemies_remaining(get_tree().get_nodes_in_group("enemy").size())
 
-## Called when the player picks something up.
 func _on_item_collected(item: Item) -> void:
 	hud.show_toast("Picked up %s" % item.display_name)
 
 func _on_player_died() -> void:
 	_end_game(false)
 
-## Every enemy is dead: carry the loot forward and move to the next level.
-func _clear_level() -> void:
-	level_cleared = true
-	Progress.carried_gold = player.gold
-	Progress.carried_potions = player.potions
-	Progress.carried_items.clear()
-	for id in player.weapon_ids:
-		Progress.carried_items.append(id)
-	for id in player.armor_ids:
-		Progress.carried_items.append(id)
-	Progress.complete_level()
-	hud.show_message("LEVEL %d CLEARED!\nPress SPACE to descend" % (Progress.level - 1))
-
 func _end_game(victory: bool) -> void:
 	if game_over:
 		return
 	game_over = true
-	if victory:
-		hud.show_message("YOU DIED\nPress R to try again")
-	else:
-		hud.show_message("YOU DIED\nPress R to try again")
+	hud.show_message("YOU DIED\nPress R to try again")
 
-## Returns [world_point, found] for the point under a screen position, intersected
-## with the floor plane (y = 0). Used for mouse click -> target position; `found`
-## is false when the ray cannot hit the plane.
+## Returns [world_point, found] for the point under a screen position,
+## intersected with the floor plane (y = 0).
 func get_mouse_world_position(screen_pos: Vector2) -> Array:
 	var origin := camera.project_ray_origin(screen_pos)
 	var dir := camera.project_ray_normal(screen_pos)
@@ -171,18 +235,21 @@ func get_mouse_world_position(screen_pos: Vector2) -> Array:
 		return [Vector3.ZERO, false]
 	return [origin + dir * t, true]
 
+func _click_valid(point: Vector3) -> bool:
+	if current_world == "dungeon":
+		return dungeon != null and dungeon.is_floor_point(point)
+	return absf(point.x) <= 70.0 and absf(point.z) <= 70.0
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var result := get_mouse_world_position(event.position)
-		if not result[1] or not dungeon.is_floor_point(result[0]):
+		if not result[1] or not _click_valid(result[0]):
 			print("Click ignored (outside walkable area)")
 		else:
 			click_world_position = result[0]
 			print("Click world position: ", click_world_position)
 	elif event.is_action_pressed("restart"):
 		Progress.start_new_game()
-		get_tree().reload_current_scene()
-	elif level_cleared and event.is_action_pressed("attack"):
 		get_tree().reload_current_scene()
 
 func _setup_input() -> void:

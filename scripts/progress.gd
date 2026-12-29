@@ -67,7 +67,7 @@ static func tree_count_for_level(current_level: int) -> int:
 ## Number of non-hostile animals wandering the current level. They are harmless
 ## scenery that reacts when attacked, so they grow slowly and stay modest.
 static func animal_count_for_level(current_level: int) -> int:
-	return clampi(1 + current_level, 2, 6)
+	return clampi(3 + current_level, 4, 10)
 
 ## Number of loot pickups on the current level.
 static func loot_count_for_level(current_level: int) -> int:

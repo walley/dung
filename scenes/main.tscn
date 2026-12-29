@@ -1,34 +1,29 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/main.gd" id="1_tefeu"]
-[ext_resource type="PackedScene" path="res://scenes/dungeon.tscn" id="2_o6xl0"]
-[ext_resource type="Script" path="res://scripts/dungeon.gd" id="3_tipki"]
-[ext_resource type="Script" path="res://scripts/iso_camera.gd" id="4_85g3d"]
-[ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="5_choun"]
-[ext_resource type="Script" path="res://scripts/hud.gd" id="6_ya4ey"]
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/iso_camera.gd" id="4_cam"]
+[ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="5_hud"]
 
-[sub_resource type="Environment" id="Environment_eb6dy"]
+[sub_resource type="Environment" id="Environment_dark"]
 background_mode = 1
 background_color = Color(0.05, 0.05, 0.07, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.7, 0.7, 0.72, 1)
 ambient_light_energy = 0.6
 
-[node name="Main" type="Node3D" unique_id=149833605]
-script = ExtResource("1_tefeu")
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
 
-[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1584169420]
+[node name="Sun" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.81915206, 0.46984634, -0.32898995, 0, 0.57357645, 0.81915206, 0.57357645, -0.6710101, 0.46984634, 0, 0, 0)
 light_energy = 1.1
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=521084477]
-environment = SubResource("Environment_eb6dy")
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_dark")
 
-[node name="Dungeon" type="StaticBody3D" parent="." unique_id=699758940 instance=ExtResource("2_o6xl0")]
-script = ExtResource("3_tipki")
+[node name="WorldHolder" type="Node3D" parent="."]
 
-[node name="Camera" type="Camera3D" parent="." unique_id=1627022906]
-script = ExtResource("4_85g3d")
+[node name="Camera" type="Camera3D" parent="."]
+script = ExtResource("4_cam")
 
-[node name="Hud" type="CanvasLayer" parent="." unique_id=446913779 instance=ExtResource("5_choun")]
-script = ExtResource("6_ya4ey")
+[node name="Hud" type="CanvasLayer" parent="." instance=ExtResource("5_hud")]

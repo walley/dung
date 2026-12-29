@@ -30,6 +30,7 @@ var _reserved: Dictionary = {}
 
 func _ready() -> void:
 	add_to_group("dungeon")
+	add_to_group("wander")
 
 ## Public API: generate the dungeon for a specific level.
 ## Safe to call multiple times; clears previous geometry first.
@@ -181,11 +182,17 @@ func random_point_in_room(room: Rect2i) -> Vector2i:
 			return Vector2i(x, z)
 	return room.get_center()
 
-## The player starts in the first room, far from the exits.
+## The player starts in the first room, far from the stairs-up corner.
 func get_player_spawn() -> Vector3:
 	var room: Rect2i = _rooms[0] if _rooms.size() > 0 else Rect2i(2, 2, 4, 4)
-	var point := random_point_in_room(room)
-	return get_grid_pos(point.x, point.y)
+	var stairs_corner := Vector2i(room.position.x + room.size.x - 1, room.position.y + room.size.y - 1)
+	for _i in range(20):
+		var point := random_point_in_room(room)
+		var dist := Vector2(point.x - stairs_corner.x, point.y - stairs_corner.y).length()
+		if dist > 3.0:
+			return get_grid_pos(point.x, point.y)
+	# Fall back to the corner opposite the stairs.
+	return get_grid_pos(room.position.x + 1, room.position.y + 1)
 
 ## Enemies are spread over the rooms furthest from the player's start.
 func get_enemy_spawns(count: int) -> Array[Vector3]:
@@ -251,6 +258,30 @@ func get_scatter_spawns(count: int) -> Array[Dictionary]:
 			"scale": _rng.randf_range(0.8, 1.3),
 		})
 	return spawns
+
+## Stairs-up position: far corner of the player's start room.
+func get_stairs_up_pos() -> Vector3:
+	if _rooms.is_empty():
+		return Vector3.ZERO
+	var room: Rect2i = _rooms[0]
+	var corner := Vector2i(room.position.x + room.size.x - 1, room.position.y + room.size.y - 1)
+	return get_grid_pos(corner.x, corner.y)
+
+## Stairs-down position: far corner of the room furthest from the start.
+func get_stairs_down_pos() -> Vector3:
+	if _rooms.is_empty():
+		return Vector3.ZERO
+	var start_room: Rect2i = _rooms[0]
+	var start_pos := start_room.get_center()
+	var farthest: Rect2i = start_room
+	var best := -1.0
+	for room in _rooms:
+		var d := room.get_center().distance_squared_to(start_pos)
+		if d > best:
+			best = d
+			farthest = room
+	var corner := Vector2i(farthest.position.x, farthest.position.y)
+	return get_grid_pos(corner.x, corner.y)
 
 ## A random floor point in any room (including the player's start room), used
 ## by animals as wander targets. Returns null when no rooms exist.

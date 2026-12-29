@@ -10,6 +10,8 @@ func _initialize() -> void:
 	_build_animal()
 	_build_pickup()
 	_build_hud()
+	_build_open_world()
+	_build_stairs()
 	_build_main()
 	quit()
 
@@ -277,11 +279,12 @@ func _build_main() -> void:
 	root.add_child(env)
 	env.owner = root
 
-	var dungeon_scene: PackedScene = load("res://scenes/dungeon.tscn")
-	var dungeon := dungeon_scene.instantiate()
-	dungeon.name = "Dungeon"
-	root.add_child(dungeon)
-	dungeon.owner = root
+	# The current world (open world or dungeon) is built here at runtime by
+	# main.gd; the scene only holds the persistent nodes.
+	var holder := Node3D.new()
+	holder.name = "WorldHolder"
+	root.add_child(holder)
+	holder.owner = root
 
 	var camera := Camera3D.new()
 	camera.name = "Camera"
@@ -298,3 +301,19 @@ func _build_main() -> void:
 	var packed := PackedScene.new()
 	packed.pack(root)
 	_save(packed, "res://scenes/main.tscn")
+
+func _build_open_world() -> void:
+	var root := Node3D.new()
+	root.name = "OpenWorld"
+	root.set_script(load("res://scripts/open_world.gd"))
+	var packed := PackedScene.new()
+	packed.pack(root)
+	_save(packed, "res://scenes/open_world.tscn")
+
+func _build_stairs() -> void:
+	var root := Node3D.new()
+	root.name = "Stairs"
+	root.set_script(load("res://scripts/stairs.gd"))
+	var packed := PackedScene.new()
+	packed.pack(root)
+	_save(packed, "res://scenes/stairs.tscn")
