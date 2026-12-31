@@ -10,6 +10,7 @@ signal died
 signal inventory_changed
 signal gold_changed(amount: int)
 signal stats_changed
+signal exp_changed(amount: int)
 
 const ATTACK_RANGE := 2.0
 const DAMAGE := 25
@@ -98,11 +99,22 @@ func _attack() -> void:
 			_apply_damage()
 	)
 
+## Public wrapper used by the HUD: triggers the attack if the cooldown allows.
+func attack_now() -> void:
+	if _dead:
+		return
+	if _cooldown_left <= 0.0:
+		_attack()
+
 func _apply_damage() -> void:
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		if enemy is Node3D and enemy.global_position.distance_to(global_position) <= attack_range:
 			if enemy.has_method("take_damage"):
+				var was_alive: bool = enemy.health > 0
 				enemy.take_damage(current_damage())
+				if was_alive and enemy.health <= 0:
+					Progress.add_exp(10)
+					exp_changed.emit(Progress.exp)
 	# Animals are non-hostile but react when hit: they startle and flee.
 	for animal in get_tree().get_nodes_in_group("animal"):
 		if animal is Node3D and animal.global_position.distance_to(global_position) <= attack_range:

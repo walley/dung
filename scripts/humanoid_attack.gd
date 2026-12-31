@@ -227,26 +227,27 @@ class _RigInfo:
 	func _target_direction(bone_name: String, phase: String) -> Vector3:
 		match phase:
 			"windup":
-				# Cock the arm back at shoulder height, forearm bent with the fist near
-				# the chest - a low wind-up, not a high raise.
+				# Cock the arm back low, forearm bent with the fist near the waist -
+				# a low wind-up, not a high raise.
 				if bone_name == "mixamorig_RightArm":
-					return (forward * -0.45 + up * 0.12 + right * 0.1).normalized()
+					return (forward * -0.45 + up * -0.05 + right * 0.1).normalized()
 				if bone_name == "mixamorig_RightForeArm":
-					return (forward * 0.55 + up * 0.3 + right * 0.15).normalized()
+					return (forward * 0.55 + up * -0.1 + right * 0.15).normalized()
 				if bone_name == "mixamorig_RightShoulder":
-					return (forward * -0.2 + up * 0.1).normalized()
+					return (forward * -0.2 + up * -0.05).normalized()
 				if bone_name == "mixamorig_Spine2":
 					return (right * 0.25 - forward * 0.05).normalized()
 			"strike":
-				# Drive the fist straight out in front of the body, level with the shoulder.
+				# Drive the fist straight out in front of the body, below shoulder
+				# height - chest/stomach level, not a high jab.
 				if bone_name == "mixamorig_RightArm":
-					return (forward * 0.97 + up * 0.03).normalized()
+					return (forward * 0.93 + up * -0.3).normalized()
 				if bone_name == "mixamorig_RightForeArm":
-					return (forward * 0.98 + up * 0.02).normalized()
+					return (forward * 0.94 + up * -0.32).normalized()
 				if bone_name == "mixamorig_RightShoulder":
-					return (forward * 0.25).normalized()
+					return (forward * 0.25 + up * -0.1).normalized()
 				if bone_name == "mixamorig_Spine2":
-					return (-right * 0.3 + forward * 0.08).normalized()
+					return (-right * 0.3 + forward * 0.08 + up * -0.1).normalized()
 		return Vector3.ZERO
 
 	## Blends the current direction with the target, so the wind-up only

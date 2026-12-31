@@ -27,6 +27,10 @@ var _rng := RandomNumberGenerator.new()
 ## Tiles already claimed by scattered props (trees, animals, loot) so they do
 ## not spawn on top of each other within a level. Cleared on every generate().
 var _reserved: Dictionary = {}
+## Computed once per generate(): where the player appears and where the
+## stairs-up sits (right next to the entry point).
+var _player_spawn := Vector3.ZERO
+var _stairs_up_pos := Vector3.ZERO
 
 func _ready() -> void:
 	add_to_group("dungeon")
@@ -37,6 +41,7 @@ func _ready() -> void:
 func generate(p_level: int) -> void:
 	level = p_level
 	_generate()
+	_compute_spawn_and_stairs()
 	_build()
 
 func _generate() -> void:
@@ -182,17 +187,51 @@ func random_point_in_room(room: Rect2i) -> Vector2i:
 			return Vector2i(x, z)
 	return room.get_center()
 
-## The player starts in the first room, far from the stairs-up corner.
+## Where the player appears when entering the dungeon.
 func get_player_spawn() -> Vector3:
-	var room: Rect2i = _rooms[0] if _rooms.size() > 0 else Rect2i(2, 2, 4, 4)
-	var stairs_corner := Vector2i(room.position.x + room.size.x - 1, room.position.y + room.size.y - 1)
-	for _i in range(20):
-		var point := random_point_in_room(room)
-		var dist := Vector2(point.x - stairs_corner.x, point.y - stairs_corner.y).length()
-		if dist > 3.0:
-			return get_grid_pos(point.x, point.y)
-	# Fall back to the corner opposite the stairs.
-	return get_grid_pos(room.position.x + 1, room.position.y + 1)
+	return _player_spawn
+
+## Computes the player spawn and the stairs-up position (right next to the
+## entry point, a couple of tiles away toward the far corner of the start
+## room) so the player can immediately return to the surface.
+func _compute_spawn_and_stairs() -> void:
+	_player_spawn = Vector3.ZERO
+	_stairs_up_pos = Vector3.ZERO
+	if _rooms.is_empty():
+		return
+	var room: Rect2i = _rooms[0]
+	var spawn_point := random_point_in_room(room)
+	_player_spawn = get_grid_pos(spawn_point.x, spawn_point.y)
+
+	var corner := _farthest_corner(room, spawn_point)
+	var dir := Vector2(corner.x - spawn_point.x, corner.y - spawn_point.y)
+	if dir.length() < 0.001:
+		dir = Vector2(1.0, 1.0)
+	dir = dir.normalized()
+	var offset := Vector2(round(dir.x * 2.5), round(dir.y * 2.5))
+	if offset.length() < 0.5:
+		offset = Vector2(dir.x, dir.y)
+	var stairs_point := Vector2i(
+		int(clamp(spawn_point.x + offset.x, room.position.x, room.position.x + room.size.x - 1)),
+		int(clamp(spawn_point.y + offset.y, room.position.y, room.position.y + room.size.y - 1))
+	)
+	_stairs_up_pos = get_grid_pos(stairs_point.x, stairs_point.y)
+
+func _farthest_corner(room: Rect2i, from: Vector2i) -> Vector2i:
+	var corners: Array[Vector2i] = [
+		Vector2i(room.position.x, room.position.y),
+		Vector2i(room.position.x + room.size.x - 1, room.position.y),
+		Vector2i(room.position.x, room.position.y + room.size.y - 1),
+		Vector2i(room.position.x + room.size.x - 1, room.position.y + room.size.y - 1),
+	]
+	var best := corners[0]
+	var best_d := -1.0
+	for c in corners:
+		var d := Vector2(c.x - from.x, c.y - from.y).length()
+		if d > best_d:
+			best_d = d
+			best = c
+	return best
 
 ## Enemies are spread over the rooms furthest from the player's start.
 func get_enemy_spawns(count: int) -> Array[Vector3]:
@@ -259,13 +298,9 @@ func get_scatter_spawns(count: int) -> Array[Dictionary]:
 		})
 	return spawns
 
-## Stairs-up position: far corner of the player's start room.
+## Stairs-up position: right next to the player's entry point.
 func get_stairs_up_pos() -> Vector3:
-	if _rooms.is_empty():
-		return Vector3.ZERO
-	var room: Rect2i = _rooms[0]
-	var corner := Vector2i(room.position.x + room.size.x - 1, room.position.y + room.size.y - 1)
-	return get_grid_pos(corner.x, corner.y)
+	return _stairs_up_pos
 
 ## Stairs-down position: far corner of the room furthest from the start.
 func get_stairs_down_pos() -> Vector3:

@@ -168,88 +168,134 @@ func _build_hud() -> void:
 	root.name = "Hud"
 	root.set_script(load("res://scripts/hud.gd"))
 
-	var margin := MarginContainer.new()
-	margin.name = "Margin"
-	margin.anchor_left = 0.0
-	margin.anchor_top = 0.0
-	margin.anchor_right = 1.0
-	margin.anchor_bottom = 1.0
-	margin.offset_left = 0.0
-	margin.offset_top = 0.0
-	margin.offset_right = 0.0
-	margin.offset_bottom = 0.0
-	margin.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	margin.grow_vertical = Control.GROW_DIRECTION_BOTH
-	margin.add_theme_constant_override("margin_left", 16)
-	margin.add_theme_constant_override("margin_top", 12)
-	margin.add_theme_constant_override("margin_right", 16)
-	margin.add_theme_constant_override("margin_bottom", 12)
-	root.add_child(margin)
-	margin.owner = root
+	var world_label := Label.new()
+	world_label.name = "WorldLabel"
+	world_label.anchor_left = 0.0
+	world_label.anchor_top = 0.0
+	world_label.anchor_right = 0.0
+	world_label.anchor_bottom = 0.0
+	world_label.offset_left = 12
+	world_label.offset_top = 10
+	world_label.offset_right = 0
+	world_label.offset_bottom = 0
+	world_label.add_theme_font_size_override("font_size", 14)
+	world_label.text = "Open World"
+	root.add_child(world_label)
+	world_label.owner = root
 
-	var vbox := VBoxContainer.new()
-	vbox.name = "VBox"
-	vbox.add_theme_constant_override("separation", 6)
-	margin.add_child(vbox)
-	vbox.owner = root
-
-	var level_label := Label.new()
-	level_label.name = "LevelLabel"
-	level_label.text = "Level 1"
-	vbox.add_child(level_label)
-	level_label.owner = root
+	var top_right := VBoxContainer.new()
+	top_right.name = "TopRightPanel"
+	top_right.anchor_left = 1.0
+	top_right.anchor_top = 0.0
+	top_right.anchor_right = 1.0
+	top_right.anchor_bottom = 0.0
+	top_right.offset_left = -248
+	top_right.offset_top = 10
+	top_right.offset_right = -12
+	top_right.offset_bottom = 0
+	top_right.add_theme_constant_override("separation", 4)
+	root.add_child(top_right)
+	top_right.owner = root
 
 	var health_label := Label.new()
 	health_label.name = "HealthLabel"
 	health_label.text = "HP  100 / 100"
-	vbox.add_child(health_label)
+	health_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	health_label.add_theme_font_size_override("font_size", 14)
+	top_right.add_child(health_label)
 	health_label.owner = root
 
 	var health_bar := ProgressBar.new()
 	health_bar.name = "HealthBar"
 	health_bar.max_value = 100
 	health_bar.value = 100
-	health_bar.custom_minimum_size = Vector2(240, 18)
-	vbox.add_child(health_bar)
+	health_bar.custom_minimum_size = Vector2(220, 14)
+	top_right.add_child(health_bar)
 	health_bar.owner = root
+
+	var exp_label := Label.new()
+	exp_label.name = "ExpLabel"
+	exp_label.text = "EXP 0"
+	exp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	exp_label.add_theme_font_size_override("font_size", 13)
+	top_right.add_child(exp_label)
+	exp_label.owner = root
 
 	var enemies_label := Label.new()
 	enemies_label.name = "EnemiesLabel"
 	enemies_label.text = "Enemies left: 0"
-	vbox.add_child(enemies_label)
+	enemies_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	enemies_label.add_theme_font_size_override("font_size", 13)
+	top_right.add_child(enemies_label)
 	enemies_label.owner = root
-
-	var inventory_label := Label.new()
-	inventory_label.name = "InventoryLabel"
-	inventory_label.text = ""
-	vbox.add_child(inventory_label)
-	inventory_label.owner = root
-
-	var spacer := Control.new()
-	spacer.name = "Spacer"
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vbox.add_child(spacer)
-	spacer.owner = root
 
 	var toast_label := Label.new()
 	toast_label.name = "ToastLabel"
 	toast_label.text = ""
 	toast_label.visible = false
+	toast_label.anchor_left = 0.5
+	toast_label.anchor_top = 1.0
+	toast_label.anchor_right = 0.5
+	toast_label.anchor_bottom = 1.0
+	toast_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	toast_label.offset_left = -220
+	toast_label.offset_top = -106
+	toast_label.offset_right = 220
+	toast_label.offset_bottom = -84
 	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	toast_label.add_theme_font_size_override("font_size", 24)
-	vbox.add_child(toast_label)
+	toast_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	toast_label.add_theme_font_size_override("font_size", 20)
+	root.add_child(toast_label)
 	toast_label.owner = root
 
 	var message_label := Label.new()
 	message_label.name = "MessageLabel"
 	message_label.text = ""
 	message_label.visible = false
+	message_label.anchor_left = 0.0
+	message_label.anchor_top = 0.0
+	message_label.anchor_right = 1.0
+	message_label.anchor_bottom = 1.0
+	message_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	message_label.grow_vertical = Control.GROW_DIRECTION_BOTH
 	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	message_label.add_theme_font_size_override("font_size", 48)
-	message_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	message_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	vbox.add_child(message_label)
+	message_label.add_theme_font_size_override("font_size", 48)
+	root.add_child(message_label)
 	message_label.owner = root
+
+	var tooltip_label := Label.new()
+	tooltip_label.name = "TooltipLabel"
+	tooltip_label.text = ""
+	tooltip_label.anchor_left = 0.5
+	tooltip_label.anchor_top = 1.0
+	tooltip_label.anchor_right = 0.5
+	tooltip_label.anchor_bottom = 1.0
+	tooltip_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	tooltip_label.offset_left = -220
+	tooltip_label.offset_top = -82
+	tooltip_label.offset_right = 220
+	tooltip_label.offset_bottom = -62
+	tooltip_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tooltip_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	tooltip_label.add_theme_font_size_override("font_size", 12)
+	root.add_child(tooltip_label)
+	tooltip_label.owner = root
+
+	var quick_bar := HBoxContainer.new()
+	quick_bar.name = "QuickBar"
+	quick_bar.anchor_left = 0.5
+	quick_bar.anchor_top = 1.0
+	quick_bar.anchor_right = 0.5
+	quick_bar.anchor_bottom = 1.0
+	quick_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	quick_bar.offset_left = -280
+	quick_bar.offset_top = -66
+	quick_bar.offset_right = 280
+	quick_bar.offset_bottom = -12
+	quick_bar.add_theme_constant_override("separation", 8)
+	root.add_child(quick_bar)
+	quick_bar.owner = root
 
 	var packed := PackedScene.new()
 	packed.pack(root)

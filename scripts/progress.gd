@@ -11,6 +11,7 @@ extends RefCounted
 const START_LEVEL := 1
 
 static var level := START_LEVEL
+static var exp := 0
 static var carried_gold := 0
 static var carried_potions := 0
 static var carried_items: Array[String] = []
@@ -20,11 +21,18 @@ static var total_gold := 0
 ## Resets everything for a fresh run.
 static func start_new_game() -> void:
 	level = START_LEVEL
+	exp = 0
 	carried_gold = 0
 	carried_potions = 0
 	carried_items.clear()
 	total_gold = 0
 	best_level = START_LEVEL
+	save()
+
+## Adds experience and saves. EXP is earned per enemy kill and carries across
+## worlds, just like gold and potions.
+static func add_exp(amount: int) -> void:
+	exp += amount
 	save()
 
 ## Called when the player clears a level.
@@ -37,6 +45,7 @@ static func save() -> void:
 	var config := ConfigFile.new()
 	config.set_value("progress", "level", level)
 	config.set_value("progress", "best_level", best_level)
+	config.set_value("progress", "exp", exp)
 	config.set_value("progress", "gold", carried_gold)
 	config.set_value("progress", "potions", carried_potions)
 	config.set_value("progress", "items", carried_items)
@@ -49,6 +58,7 @@ static func load_save() -> void:
 		return
 	level = config.get_value("progress", "level", START_LEVEL)
 	best_level = config.get_value("progress", "best_level", START_LEVEL)
+	exp = config.get_value("progress", "exp", 0)
 	carried_gold = config.get_value("progress", "gold", 0)
 	carried_potions = config.get_value("progress", "potions", 0)
 	carried_items = config.get_value("progress", "items", [] as Array[String])

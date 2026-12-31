@@ -49,11 +49,15 @@ func _enter_open_world(spawn_position: Vector3) -> void:
 	player.position = spawn_position
 	world_holder.add_child(player)
 	player.died.connect(_on_player_died)
+	player.inventory_changed.connect(_on_player_inventory_changed)
+	player.exp_changed.connect(_on_player_exp_changed)
 	camera.set_target(player)
 	camera.set_zoom(40.0)
 	_apply_lighting("open")
 	hud.set_world("Open World")
 	hud.set_enemies_visible(false)
+	hud.set_exp(Progress.exp)
+	hud.refresh_quick_inventory(player)
 	_update_hud()
 
 func _enter_dungeon(level: int) -> void:
@@ -74,6 +78,8 @@ func _enter_dungeon(level: int) -> void:
 			player.pick_up(item)
 	world_holder.add_child(player)
 	player.died.connect(_on_player_died)
+	player.inventory_changed.connect(_on_player_inventory_changed)
+	player.exp_changed.connect(_on_player_exp_changed)
 	camera.set_target(player)
 	camera.set_zoom(22.0)
 	_apply_lighting("dungeon")
@@ -86,6 +92,8 @@ func _enter_dungeon(level: int) -> void:
 
 	hud.set_world("Dungeon — Level %d" % level)
 	hud.set_enemies_visible(true)
+	hud.set_exp(Progress.exp)
+	hud.refresh_quick_inventory(player)
 	hud.show_toast("Dungeon — Level %d" % level)
 	_update_hud()
 
@@ -207,9 +215,15 @@ func _process(_delta: float) -> void:
 func _update_hud() -> void:
 	if player != null and is_instance_valid(player):
 		hud.set_health(max(0, player.health), player.max_health)
-		hud.set_inventory(player.inventory_summary())
 	if current_world == "dungeon":
 		hud.set_enemies_remaining(get_tree().get_nodes_in_group("enemy").size())
+
+func _on_player_inventory_changed() -> void:
+	if player != null and is_instance_valid(player):
+		hud.refresh_quick_inventory(player)
+
+func _on_player_exp_changed(_amount: int) -> void:
+	hud.set_exp(Progress.exp)
 
 func _on_item_collected(item: Item) -> void:
 	hud.show_toast("Picked up %s" % item.display_name)
