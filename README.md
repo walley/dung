@@ -1,2 +1,2 @@
 # dung
-dungeon in godot
+isometric dungeon in godot
